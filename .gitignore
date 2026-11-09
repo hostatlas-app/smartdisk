@@ -1,0 +1,16 @@
+# Build output
+/smartdisk
+/dist/
+
+# Generated reports (may contain serial numbers)
+*.pdf
+
+# Local tooling
+.claude/
+.DS_Store
+
+# Cloud backend
+cloud/node_modules/
+cloud/.wrangler/
+cloud/.dev.vars
+cloud/worker-configuration.d.ts

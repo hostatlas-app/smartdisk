@@ -1,0 +1,286 @@
+# smartdisk
+
+A fast disk health check for the macOS terminal, in the spirit of CrystalDiskInfo:
+health verdict (GOOD / CAUTION / BAD), power-on hours, temperature, SMART attributes,
+a surface read test, PDF reports, SMART for USB hard disks (which macOS normally does not
+allow) – and the HostAtlas disk cloud, which stores reports unmodified under a unique ID.
+
+Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+
+## Highlights
+
+- **Native SMART on macOS** – reads NVMe and SATA health data directly through IOKit; no kernel
+  extension, no extra tools.
+- **SMART over USB** – reads USB hard disks that macOS normally hides, by speaking USB Bulk-Only
+  and SCSI ATA PASS-THROUGH itself (read-only commands, the disk is handed back afterwards).
+- **Tamper detection** – compares SMART with the drive's independent ATA Device Statistics and the
+  Seagate FARM log to expose reset SMART values on used drives.
+- **Read test & self-tests** – sampled or full surface scan of the raw device; start and evaluate
+  the drive's own short/extended self-test.
+- **CrystalDiskInfo-style rating** – GOOD / CAUTION / BAD with reasons, power-on hours, temperature
+  history, SMR/CMR, usage profile, known firmware issues, full attribute table.
+- **Reports** – colour terminal output, PDF export, and the open **HostAtlas disk cloud**: every
+  check gets a shareable report ID, every drive a stable drive ID with its full history.
+
+## Quick start
+
+```bash
+git clone git@github.com:hostatlas-app/smartdisk.git
+cd smartdisk
+go build -o smartdisk .
+./smartdisk                 # choose a disk from the list
+```
+
+```
+━━ disk12 · WDC WD120EDBZ-11B1HA0 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Health                  ● GOOD
+  Model                   WDC WD120EDBZ-11B1HA0
+  Serial number           5QG65M7F
+  Drive ID                HD-CVSBR-38SFH
+  Capacity                12.0 TB  (12,000,138,625,024 bytes)
+  Type                    HDD, 7,200 rpm, 3.5"
+  Interface               USB 3 (5 Gbit/s) · SATA (current 6.0 Gb/s) · external
+  Temperature             37 °C
+  Power-on hours          4,505 h  (≈ 188 days)
+  Power cycles            919
+  Usage                   ≈ 4.9 h per power-on – regular desktop or external-drive use
+  Hours cross-check       ✓ consistent – SMART 4,505 h · device statistics 4,505 h
+  Lifetime temperature    highest 54 °C (lowest 18 °C), rated max 65 °C
+  Last self-test          Short offline – Completed without error (at 4,505 h)
+  Data source             USB (ATA PASS-THROUGH)
+```
+
+## Requirements
+
+- macOS (Apple Silicon or Intel)
+- To build: Go ≥ 1.22 and the Xcode Command Line Tools (cgo)
+
+`list`, `info`, `test` and `pdf` need **nothing else**: SMART data is read directly through
+Apple's IOKit interfaces, and the binary only links against system frameworks.
+
+Optional helpers:
+
+| Package | Used for |
+|---|---|
+| [libusb](https://libusb.info/) | required for `smartdisk usb` (SMART over USB); loaded at runtime |
+| [smartmontools](https://www.smartmontools.org/) | provides `drivedb.h` with model-specific attribute names and formats; `smartctl` also serves as a fallback if the native query fails |
+
+Install both with Homebrew in one step:
+
+```bash
+smartdisk install
+```
+
+Without smartmontools, smartdisk uses a built-in table of the common SMART attributes.
+
+## Build
+
+```bash
+go build -o smartdisk .
+go test .
+```
+
+Optionally put it on your `PATH`:
+
+```bash
+sudo cp smartdisk /usr/local/bin/
+```
+
+## Usage
+
+| Command | What it does |
+|---|---|
+| `smartdisk` | Numbered disk list; choose by number (several separated by spaces, Enter = all) |
+| `smartdisk list` | Short overview: device, size, type, connection, model |
+| `smartdisk info disk4` | Detailed report for one disk (also `disk4s2`, `/dev/disk4`) |
+| `sudo smartdisk test` | Read test with an interactive disk list |
+| `sudo smartdisk test disk4` | Read test: 4 GiB at start/end + 120 samples of 128 MiB |
+| `sudo smartdisk test disk4 -full` | Read the entire surface (12 TB HDD ≈ 17 h) |
+| `sudo smartdisk usb disk12` | SMART directly over USB (experimental, see below) |
+| `smartdisk selftest disk4` | Run the drive's short self-test (≈ 2 min) and show the result (USB disks: with `sudo`) |
+| `smartdisk selftest disk4 -extended` | Start the extended self-test (whole surface); `-wait` waits, `-status` shows progress, `-abort` stops it (USB) |
+| `smartdisk pdf` | Export the report as a PDF (disk list, or `smartdisk pdf disk0 disk12`) |
+| `sudo smartdisk pdf -usb` | PDF including SMART of USB disks read over USB |
+| `smartdisk pdf -cloud` | PDF whose reports are also stored in the cloud; the report ID is printed in the PDF |
+| `smartdisk upload` | Store reports in the HostAtlas disk cloud (`-usb` for USB disks, `-y` skips the prompt) |
+| `smartdisk lookup HA-XXXXX-XXXXX` | Show a stored report |
+| `smartdisk lookup HD-XXXXX-XXXXX` | Show the report history of a drive (by drive ID) |
+| `smartdisk lookup "<model>" <serial>` | Show the report history of a drive (by model and serial) |
+| `smartdisk install` | Install smartmontools and libusb with Homebrew (`-y` skips the prompt) |
+| `smartdisk --info` | Version, copyright, system, component status and disks |
+
+Options for `test`: `-samples N`, `-chunk MiB`, `-seq GiB`, `-slow ms` (threshold for a “slow read”, default 500).
+The test is **read-only**, never writes to the disk and can be stopped with Ctrl-C (a partial result is shown).
+
+After the read test smartdisk asks whether to upload its result together with the drive's SMART data
+to the cloud (SMART is only read after a yes – USB disks are briefly ejected for it).
+
+Self-tests are run by the drive itself and change no data. macOS does not allow programs to start
+self-tests on NVMe SSDs; on internal SATA drives a running test cannot be aborted.
+
+Options for `pdf`: `-o file.pdf` (default `smartdisk-report-<host>-<date>.pdf` in the current directory),
+`-usb` (read SMART of USB disks over USB; needs sudo and libusb, briefly ejects them).
+
+Without a disk argument, smartdisk shows an interactive list. If the output is redirected
+(pipe, script), `smartdisk` prints the report for all disks instead.
+
+## HostAtlas disk cloud
+
+Reports can be stored in the HostAtlas disk cloud – an **open database** at
+<https://smartdisk-cloud.akyroslabs.workers.dev> – for example to document the condition of a
+drive before selling or after buying it. Anyone can look up a report or a drive there.
+
+- **Unmodified:** the upload contains the drive identity, the evaluated values and the
+  **unmodified data sectors** exactly as the drive returned them (ATA IDENTIFY/SMART sectors or
+  NVMe identify data and health log; with smartctl as source its original JSON). The cloud stores
+  the upload byte for byte; its SHA-256 is checked by smartdisk after the upload and shown in the
+  report and on the verification page.
+- **Report ID:** every upload gets a random ID such as `HA-7K3FQ-9Q2MD`.
+- **Drive ID:** every physical drive gets a stable ID such as `HD-JJ22R-CCQMN`, computed
+  automatically from its model and serial number (SHA-256, case and extra spaces ignored). All
+  reports of the same drive – uploaded over years, by anyone – are grouped under it. smartdisk
+  shows the drive ID in every report; nothing has to be entered.
+- `smartdisk pdf -cloud` prints both IDs in the PDF together with the verification URLs.
+- **Searchable:** on the website by report ID, drive ID, or model + serial number; on the command
+  line with `smartdisk lookup`.
+- **Limit:** at most 2 new reports per drive within 24 hours (plus 30 uploads per minute per IP).
+  When the limit is reached, smartdisk shows the latest stored report of the drive instead.
+- **Tamper detection:** if a new report has fewer power-on hours, power cycles or reallocated
+  sectors than an earlier one of the same drive, or a different capacity, it is flagged – a typical
+  sign of SMART data that was reset.
+- **Read test and self-test:** uploads can include the read test result (asked after `smartdisk test`)
+  and always include the drive's last self-test; the report page shows both, the drive history
+  shows the read test result per report.
+- **Asked after every check:** after an interactive check (`smartdisk`, `smartdisk info`, `sudo smartdisk usb`,
+  `smartdisk selftest`, `sudo smartdisk test`)
+  smartdisk briefly explains the cloud and asks whether to upload the check; the default answer is no.
+  Set `SMARTDISK_NO_UPLOAD_PROMPT=1` to switch the question off.
+- **Privacy:** uploads only happen on explicit request (the question above, `upload`, `pdf -cloud`);
+  `upload` shows what will be sent and asks first. No host name, user name or file information is sent – only the
+  smartdisk and macOS version.
+- **Idempotent:** uploading identical data again returns the existing ID.
+
+Configuration:
+
+| Variable | Meaning |
+|---|---|
+| `SMARTDISK_CLOUD_URL` | Cloud endpoint (default: `https://smartdisk-cloud.akyroslabs.workers.dev`) |
+| `SMARTDISK_NO_UPLOAD_PROMPT` | Set to any value to skip the upload question after a check |
+
+The backend lives in [`cloud/`](cloud/): a Cloudflare Worker with D1 (searchable index) and R2
+(unmodified report bodies). See [cloud/README.md](cloud/README.md).
+
+### Exit codes
+
+`0` GOOD · `3` BAD / read errors · `4` CAUTION · `1` error · `2` invalid usage · `130` test stopped
+
+## Where the data comes from
+
+| Disk | Path |
+|---|---|
+| Internal SSD, NVMe, SATA on Apple's driver | IOKit: `IONVMeSMARTInterface` / `IOATASMARTInterface` (no root needed) |
+| USB hard disk | `sudo smartdisk usb`: own USB/SAT path via libusb (see below) |
+| Fallback | `smartctl`, if installed and the native query fails |
+
+The **Data source** line of each report shows which path was used.
+
+## Cross-checks against reset or tampered SMART data
+
+Used drives are sometimes sold with SMART values reset to zero. smartdisk therefore reads
+independent records from the drive and compares them:
+
+| Source | Contents | Available via |
+|---|---|---|
+| SMART attributes | power-on hours (09), power cycles (0C), defects … | IOKit, USB |
+| ATA Device Statistics (log 0x04) | power-on hours, power cycles, data read/written, highest/lowest temperature, rated max temperature, error counters, SSD endurance | IOKit (SMART READ LOG), USB (READ LOG EXT) |
+| Seagate FARM (log 0xA6) | true power-on hours, power cycles, serial number, date of assembly, SMR/CMR | USB (READ LOG EXT) |
+
+The report shows **Hours cross-check** (`✓ consistent` or `✗ mismatch`). If Device Statistics or
+FARM show clearly more hours (more than 48 h and 10 %) or power cycles than SMART, or the FARM
+serial number differs, the drive is rated **CAUTION** and the cloud flags the report
+(`smart_hours_mismatch`).
+
+Further information in the report:
+
+- **Recording:** SMR or CMR (from FARM or the smartmontools drive database); SMR adds a note about RAID/NAS use.
+- **Known issues:** firmware warnings from the drive database for the exact model/firmware.
+- **Usage:** hours per power-on, e.g. “≈ 4.9 h per power-on – regular desktop or external-drive use”;
+  a note above 300,000 head load cycles.
+- **Lifetime temperature:** highest and lowest temperature ever recorded (Device Statistics).
+- **NVMe:** minutes above warning/critical temperature, thermal throttling, extra temperature sensors.
+- **Enclosure:** a note when a USB enclosure reports a different serial number than the drive inside.
+
+## Health rating
+
+Modelled on CrystalDiskInfo:
+
+- **BAD**: SMART overall status failed, an attribute is *currently* at or below the vendor threshold,
+  or an NVMe critical warning is set.
+- **CAUTION**: raw value > 0 for 05 (reallocated sectors), C5 (pending sectors) or C6 (uncorrectable);
+  an attribute was below its threshold *in the past*; last self-test failed; NVMe media errors;
+  ≥ 90 % of the SSD's rated endurance used.
+- **Notes** (do not change the rating): interface CRC errors (usually cable/adapter), spin-up retries,
+  error-log entries, high temperature.
+
+The read test is rated separately: read errors → BAD; individual very slow reads or sudden
+speed dips → CAUTION. The normal, gradual slowdown of an HDD from the outer to the inner
+tracks is not treated as a problem. Speed dips are only evaluated on HDDs – SSD read speed
+varies normally (empty areas read faster).
+
+## SMART over USB (`smartdisk usb`, experimental)
+
+macOS only offers SMART through Apple's own interfaces for internal or directly attached
+SATA and NVMe drives. The USB mass-storage driver does not pass SMART commands through,
+which is why `smartctl` cannot read USB enclosures on a Mac (it can on Linux/Windows).
+`smartdisk info` therefore only shows vendor, USB ID, serial number and USB speed from
+the IORegistry for USB disks.
+
+`sudo smartdisk usb <disk>` works around this without a kernel extension:
+
+1. Cleanly unmount the disk (`diskutil unmountDisk`) – aborts if the disk is in use.
+2. Detach the macOS driver via libusb (requires root).
+3. Speak USB Bulk-Only Transport directly and wrap ATA commands in SCSI
+   *ATA PASS-THROUGH (16)* (SAT). Only **read commands** are sent: IDENTIFY DEVICE,
+   SMART READ DATA, SMART READ THRESHOLDS, SMART READ LOG (self-test and error log).
+4. Hand the disk back to macOS – also on errors or Ctrl-C; macOS remounts it.
+
+Attribute names and raw-value formats (e.g. power-on time stored in minutes on some models)
+are read at runtime from the `drivedb.h` of the installed smartmontools.
+
+Tested with: WD Elements 12 TB (`1058:25a3`, WDC WD120EDBZ). Works with USB-to-SATA adapters
+that support Bulk-Only and SAT (most current hard-disk enclosures). **Not supported yet:**
+UAS-only adapters and USB-to-NVMe adapters (e.g. Realtek RTL9210, JMicron JMS583,
+ASMedia ASM2362) – these need vendor-specific commands.
+
+## Source layout
+
+| File | Contents |
+|---|---|
+| `main.go` | Commands and dispatch |
+| `about.go` | `--info`: version, system and component status |
+| `install.go` | `install`: optional helpers via Homebrew |
+| `disks.go` | Disk discovery via `diskutil`, USB details via `ioreg` |
+| `plist.go` | Small XML plist parser (no external dependencies) |
+| `smart.go` | Data model, choice of data source, smartctl fallback |
+| `iokit_smart_darwin.go` | Native SMART query through IOKit (NVMe and SATA) |
+| `health.go` | GOOD / CAUTION / BAD rating |
+| `report.go` | Terminal output |
+| `picker.go` | Interactive disk selection |
+| `readtest.go` | Read test on `/dev/rdiskN` |
+| `selftest.go` | Drive self-tests (start, progress, result) |
+| `atalogs.go` | ATA Device Statistics and Seagate FARM log |
+| `usbsat.go` | SMART over USB: Bulk-Only, ATA PASS-THROUGH, decoding |
+| `libusb_darwin.go` | libusb binding (loaded with `dlopen` at runtime) |
+| `drivedb.go` | Reads attribute definitions from smartmontools' `drivedb.h` |
+| `pdf.go` | PDF export with a small built-in PDF writer |
+| `cloud.go` | Cloud upload, lookup and report payload |
+| `cloud/` | Cloudflare Worker backend of the disk cloud |
+
+Run the tests with `go test .`.
+
+## Third-party software
+
+smartdisk contains no code from smartmontools (GPL-2.0): `drivedb.h` is only read as data at
+runtime, and `smartctl` is at most called as a separate program. The USB and ATA protocols
+are implemented from the open standards (USB Mass Storage Bulk-Only Transport, T10 SAT,
+ATA/ACS). libusb (LGPL-2.1) is loaded dynamically at runtime and is not bundled.
