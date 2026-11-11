@@ -25,7 +25,7 @@ import (
 )
 
 // defaultCloudURL is the production endpoint; SMARTDISK_CLOUD_URL overrides it.
-const defaultCloudURL = "https://smartdisk-cloud.akyroslabs.workers.dev"
+const defaultCloudURL = "https://smartdisk.cloud"
 
 func cloudURL() (string, error) {
 	u := strings.TrimRight(os.Getenv("SMARTDISK_CLOUD_URL"), "/")

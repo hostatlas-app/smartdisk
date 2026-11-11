@@ -1,0 +1,67 @@
+# Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+#
+# smartdisk — release build
+#
+# Run by .github/workflows/release.yml on tags v* (on a macOS runner: smartdisk
+# uses cgo with IOKit, so it is built natively for both Mac architectures).
+# Local dry run:
+#   goreleaser release --snapshot --clean
+version: 2
+
+project_name: smartdisk
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: smartdisk
+    main: .
+    binary: smartdisk
+    env:
+      - CGO_ENABLED=1
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Tag }}
+      - -X main.commit={{ .ShortCommit }}
+      - -X main.date={{ .CommitDate }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    # macOS only for now: disk discovery and SMART use diskutil, IOKit and libusb.
+    goos: [darwin]
+    goarch: [amd64, arm64]
+
+# Plain binaries (no archives): smartdisk-<os>-<arch>. They are published to
+# releases.smartdisk.io/<tag>/ and /latest/ by scripts/publish-r2.sh.
+archives:
+  - id: smartdisk
+    ids: [smartdisk]
+    formats: [binary]
+    name_template: "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# Ed25519 signature over checksums.txt; the public key is release/release.pub.
+signs:
+  - id: checksums
+    artifacts: checksum
+    cmd: go
+    args: ["run", "./tools/signrelease", "sign", "-in", "${artifact}", "-out", "${signature}"]
+    signature: "${artifact}.sig"
+
+release:
+  # The GitHub release is the internal record. Public downloads come from
+  # the release bucket (Cloudflare R2).
+  prerelease: auto
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "^ci:"

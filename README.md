@@ -22,13 +22,33 @@ Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 - **Reports** – colour terminal output, PDF export, and the open **HostAtlas disk cloud**: every
   check gets a shareable report ID, every drive a stable drive ID with its full history.
 
+## Install
+
+```bash
+curl -fsSL https://releases.smartdisk.io/install.sh | sh
+```
+
+The installer downloads the binary for your Mac (Apple Silicon or Intel) from
+<https://releases.smartdisk.io>, verifies its SHA-256 checksum and installs it to
+`/usr/local/bin` (using `sudo` if needed, so that `sudo smartdisk …` finds it).
+Options: `SMARTDISK_VERSION=v0.4.0` for a specific version, `SMARTDISK_INSTALL_DIR=…` for
+another directory.
+
+smartdisk currently runs on **macOS only** (it uses diskutil, IOKit and libusb).
+
 ## Quick start
+
+```bash
+smartdisk                   # choose a disk from the list
+```
+
+Or build from source:
 
 ```bash
 git clone git@github.com:hostatlas-app/smartdisk.git
 cd smartdisk
 go build -o smartdisk .
-./smartdisk                 # choose a disk from the list
+./smartdisk
 ```
 
 ```
@@ -127,7 +147,7 @@ Without a disk argument, smartdisk shows an interactive list. If the output is r
 ## HostAtlas disk cloud
 
 Reports can be stored in the HostAtlas disk cloud – an **open database** at
-<https://smartdisk-cloud.akyroslabs.workers.dev> – for example to document the condition of a
+<https://smartdisk.cloud> – for example to document the condition of a
 drive before selling or after buying it. Anyone can look up a report or a drive there.
 
 - **Unmodified:** the upload contains the drive identity, the evaluated values and the
@@ -164,11 +184,50 @@ Configuration:
 
 | Variable | Meaning |
 |---|---|
-| `SMARTDISK_CLOUD_URL` | Cloud endpoint (default: `https://smartdisk-cloud.akyroslabs.workers.dev`) |
+| `SMARTDISK_CLOUD_URL` | Cloud endpoint (default: `https://smartdisk.cloud`) |
 | `SMARTDISK_NO_UPLOAD_PROMPT` | Set to any value to skip the upload question after a check |
 
 The backend lives in [`cloud/`](cloud/): a Cloudflare Worker with D1 (searchable index) and R2
 (unmodified report bodies). See [cloud/README.md](cloud/README.md).
+
+## Releases
+
+Pushing a tag `v*` runs [.github/workflows/release.yml](.github/workflows/release.yml) on a macOS
+runner:
+
+1. tests, then GoReleaser builds `smartdisk-darwin-amd64` and `smartdisk-darwin-arm64` (cgo),
+2. `checksums.txt` is signed with Ed25519 (`tools/signrelease`, key in the secret
+   `SMARTDISK_SIGNING_KEY`, public key in [release/release.pub](release/release.pub)),
+3. `tools/releaselayout` assembles the bucket layout, the signature is verified and the binaries
+   are smoke-tested,
+4. `scripts/publish-r2.sh` uploads to the R2 bucket `smartdisk-releases`
+   (<https://releases.smartdisk.io>). A published version is never overwritten.
+
+Bucket layout:
+
+```
+install.sh
+version.json                 # manifest of the latest release
+latest/                      # always the newest release
+  smartdisk-darwin-amd64
+  smartdisk-darwin-arm64
+  checksums.txt
+  checksums.txt.sig
+  version.json
+v0.4.0/                      # one immutable folder per release, same files
+  …
+```
+
+Verify a download yourself:
+
+```bash
+curl -fsSLO https://releases.smartdisk.io/latest/checksums.txt
+curl -fsSLO https://releases.smartdisk.io/latest/checksums.txt.sig
+go run ./tools/signrelease verify -pub release/release.pub -in checksums.txt -sig checksums.txt.sig
+```
+
+Local dry run: `goreleaser release --snapshot --clean` (needs `SMARTDISK_SIGNING_KEY`), then
+`go run ./tools/releaselayout` and `DRY_RUN=1 R2_ACCOUNT_ID=x R2_BUCKET=smartdisk-releases sh scripts/publish-r2.sh`.
 
 ### Exit codes
 
@@ -275,6 +334,10 @@ ASMedia ASM2362) – these need vendor-specific commands.
 | `pdf.go` | PDF export with a small built-in PDF writer |
 | `cloud.go` | Cloud upload, lookup and report payload |
 | `cloud/` | Cloudflare Worker backend of the disk cloud |
+| `tools/signrelease` | Ed25519 key generation, signing and verification of release checksums |
+| `tools/releaselayout` | Builds the release bucket layout and `version.json` |
+| `scripts/` | `install.sh` and the R2 upload script |
+| `.goreleaser.yml`, `.github/workflows/` | Release build and CI |
 
 Run the tests with `go test .`.
 

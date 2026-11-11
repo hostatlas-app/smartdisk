@@ -1,0 +1,76 @@
+# Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+#
+# smartdisk — release
+#
+# Runs ONLY when a tag v* is pushed. Builds the macOS binaries with GoReleaser
+# (on a macOS runner: smartdisk uses cgo with IOKit), signs checksums.txt, and
+# publishes binaries + version.json + install.sh to releases.smartdisk.io
+# (Cloudflare R2 bucket smartdisk-releases).
+#
+# Secrets: SMARTDISK_SIGNING_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY,
+#          R2_SECRET_ACCESS_KEY
+# Variable: R2_BASE_URL (public URL of the bucket, default https://releases.smartdisk.io)
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write   # GitHub release (internal record)
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, sign and publish
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      R2_BUCKET: smartdisk-releases   # hardcoded; change here if the bucket is renamed
+      R2_BASE_URL: ${{ vars.R2_BASE_URL || 'https://releases.smartdisk.io' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: go vet ./... && go test ./...
+
+      - name: GoReleaser
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: '~> v2'
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SMARTDISK_SIGNING_KEY: ${{ secrets.SMARTDISK_SIGNING_KEY }}
+
+      - name: Assemble bucket layout
+        run: go run ./tools/releaselayout -dist dist -out dist/publish -base "$R2_BASE_URL"
+
+      - name: Verify signature with the committed public key
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          go run ./tools/signrelease verify -pub release/release.pub \
+            -in "dist/publish/$tag/checksums.txt" -sig "dist/publish/$tag/checksums.txt.sig"
+
+      - name: Smoke-test the binary
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          "dist/publish/$tag/smartdisk-darwin-arm64" --version | grep -F "$tag"
+          arch -x86_64 "dist/publish/$tag/smartdisk-darwin-amd64" --version | grep -F "$tag"
+
+      - name: Publish to Cloudflare R2
+        run: sh scripts/publish-r2.sh dist/publish
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

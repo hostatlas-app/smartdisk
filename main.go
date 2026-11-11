@@ -16,9 +16,13 @@ import (
 	"strings"
 )
 
-const (
-	version   = "0.3.0"
-	copyright = "Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved."
+const copyright = "Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved."
+
+// Set by the release build (-ldflags "-X main.version=… -X main.commit=… -X main.date=…").
+var (
+	version = "dev"
+	commit  = ""
+	date    = ""
 )
 
 func usage() {
@@ -86,7 +90,7 @@ func main() {
 	case "-h", "--help", "help":
 		usage()
 	case "-v", "--version", "version":
-		fmt.Printf("smartdisk %s\n%s\n", version, copyright)
+		fmt.Printf("smartdisk %s\n%s\n", versionString(), copyright)
 	default:
 		if looksLikeDisk(args[0]) {
 			os.Exit(cmdInfo(args))
@@ -198,4 +202,17 @@ func offerUSBSMART(d *Disk) {
 			fmt.Fprintln(os.Stderr, "Error:", err)
 		}
 	}
+}
+
+// versionString adds commit and build date when the release build set them.
+func versionString() string {
+	v := version
+	if commit != "" {
+		v += " (" + commit
+		if date != "" {
+			v += ", " + date
+		}
+		v += ")"
+	}
+	return v
 }

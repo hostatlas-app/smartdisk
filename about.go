@@ -149,6 +149,7 @@ func components() []component {
 
 func cmdAbout() int {
 	header("smartdisk " + version)
+	row("Version", versionString())
 	row("Description", "Disk health check for macOS – SMART, read test, SMART over USB")
 	row("Copyright", copyright)
 	exe, _ := os.Executable()
