@@ -116,7 +116,7 @@ Without smartmontools, smartdisk uses a built-in table of the common SMART attri
 
 ```bash
 go build -o smartdisk .
-go test .
+go test ./...
 ```
 
 Optionally put it on your `PATH`:
@@ -333,34 +333,38 @@ ASMedia ASM2362) – these need vendor-specific commands.
 
 ## Source layout
 
-| File | Contents |
+`main.go` only wires the real system into `internal/cli`; everything else lives in small,
+separately tested packages under `internal/`:
+
+| Package | Contents |
 |---|---|
-| `main.go` | Commands and dispatch |
-| `about.go` | `--info`: version, system and component status |
-| `install.go` | `install`: optional helpers via Homebrew |
-| `disks.go` | Disk discovery via `diskutil`, USB details via `ioreg` |
-| `plist.go` | Small XML plist parser (no external dependencies) |
-| `smart.go` | Data model, choice of data source, smartctl fallback |
-| `iokit_smart_darwin.go` | Native SMART query through IOKit (NVMe and SATA) |
-| `health.go` | GOOD / CAUTION / BAD rating |
-| `report.go` | Terminal output |
-| `picker.go` | Interactive disk selection |
-| `readtest.go` | Read test on `/dev/rdiskN` |
-| `selftest.go` | Drive self-tests (start, progress, result) |
-| `atalogs.go` | ATA Device Statistics and Seagate FARM log |
-| `usbsat.go` | SMART over USB: Bulk-Only, ATA PASS-THROUGH, decoding |
-| `libusb_darwin.go` | libusb binding (loaded with `dlopen` at runtime) |
-| `drivedb.go` | Reads attribute definitions from smartmontools' `drivedb.h` |
-| `pdf.go` | PDF export with a small built-in PDF writer |
-| `cloud.go` | Cloud upload, lookup and report payload |
+| `cli` | Commands, dispatch, interactive picker, prompts (platform, cloud and clock injected) |
+| `macos` | `diskutil`/`ioreg` parsing, IOKit SMART (cgo), libusb binding (`dlopen`), smartctl fallback |
+| `sat` | SMART over USB: Bulk-Only Transport and ATA PASS-THROUGH (16); `sat/sattest` emulates an adapter |
+| `ata` | IDENTIFY, SMART data/threshold/log decoding, Device Statistics, Seagate FARM |
+| `nvme` | NVMe identify and health log decoding |
+| `smart` | Common data model (smartctl's JSON layout) |
+| `drivedb` | Attribute definitions and USB bridge types from smartmontools' `drivedb.h` |
+| `health` | GOOD / CAUTION / BAD rating and cross-checks |
+| `report` | Terminal output (golden-file tested) |
+| `readtest` | Read-test engine on `io.ReaderAt` with an injected clock |
+| `selftest` | Drive self-tests: start, progress, abort, result |
+| `pdf` | Small built-in PDF writer |
+| `cloud` | Cloud payload, upload, lookup |
+| `driveid` | Stable drive IDs (shared test vectors with the Worker) |
+| `update` | `smartdisk update` (signature-verified) and the daily update hint |
+| `disk`, `plist`, `term` | Disk model, XML plist parser, terminal helpers |
+
+| Path | Contents |
+|---|---|
 | `cloud/` | Cloudflare Worker backend of the disk cloud |
-| `update.go` | `smartdisk update` and the daily update hint |
 | `tools/signrelease` | Ed25519 key generation, signing and verification of release checksums |
 | `tools/releaselayout` | Builds the release bucket layout and `version.json` |
 | `scripts/` | `install.sh` and the R2 upload script |
 | `.goreleaser.yml`, `.github/workflows/` | Release build and CI |
 
-Run the tests with `go test .`.
+Run the tests with `go test ./...`. Hardware tests (read-only, on the disks of the machine)
+run with `SMARTDISK_HW=1 go test ./internal/macos/`.
 
 ## Third-party software
 

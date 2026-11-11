@@ -1,0 +1,172 @@
+// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+
+package cli_test
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/hostatlas-app/smartdisk/internal/update"
+)
+
+// release serves a signed release v9.9.9 for darwin/arm64.
+func release(t *testing.T, h *harness) (bin []byte) {
+	t.Helper()
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	bin = []byte("#!new smartdisk\n")
+	sum := sha256.Sum256(bin)
+	checksums := []byte(hex.EncodeToString(sum[:]) + "  smartdisk_darwin_arm64\n")
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/version.json":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"name": "smartdisk", "version": "v9.9.9", "released_at": "2026-11-10T08:00:00Z",
+				"platforms": map[string]string{"darwin/arm64": srv.URL + "/v9.9.9/smartdisk_darwin_arm64"},
+				"checksums": srv.URL + "/v9.9.9/checksums.txt", "signature": srv.URL + "/v9.9.9/checksums.txt.sig",
+			})
+		case "/v9.9.9/checksums.txt":
+			_, _ = w.Write(checksums)
+		case "/v9.9.9/checksums.txt.sig":
+			_, _ = w.Write([]byte(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, checksums))))
+		case "/v9.9.9/smartdisk_darwin_arm64":
+			_, _ = w.Write(bin)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	up := update.New(srv.URL, "smartdisk-test", "darwin/arm64")
+	up.PublicKey = base64.StdEncoding.EncodeToString(pub)
+	up.RunVersion = func(context.Context, string) (string, error) { return "smartdisk v9.9.9\n", nil }
+	h.app.Update = up
+	h.app.UpdateStatePath = filepath.Join(t.TempDir(), "state.json")
+	return bin
+}
+
+func TestUpdateCheck(t *testing.T) {
+	h := newHarness(t)
+	release(t, h)
+	h.expect(t, h.run("update", "-check"), 0, []string{"Installed               v0.5.0", "Latest                  v9.9.9 (released 2026-11-10)",
+		"A newer version is available – run `smartdisk update`."}, nil)
+	if st := update.LoadState(h.app.UpdateStatePath); st.Latest != "v9.9.9" {
+		t.Errorf("state %+v", st)
+	}
+
+	h = newHarness(t)
+	release(t, h)
+	h.app.Version = "v9.9.9"
+	h.expect(t, h.run("update"), 0, []string{"smartdisk is up to date."}, nil)
+
+	h = newHarness(t)
+	release(t, h)
+	h.app.Version = "dev"
+	h.expect(t, h.run("update"), 0, []string{"This is a development build – use `smartdisk update -force`"}, nil)
+
+	// Root never writes the user's cache.
+	h = newHarness(t).root()
+	release(t, h)
+	h.run("update", "-check")
+	if _, err := os.Stat(h.app.UpdateStatePath); !os.IsNotExist(err) {
+		t.Error("state written as root")
+	}
+}
+
+func TestUpdateInstall(t *testing.T) {
+	h := newHarness(t)
+	bin := release(t, h)
+	exe := filepath.Join(t.TempDir(), "smartdisk")
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h.app.Executable = func() (string, error) { return exe, nil }
+	real, _ := filepath.EvalSymlinks(exe) // /var → /private/var on macOS
+	h.output[real+" --version"] = "smartdisk v9.9.9\nCopyright …\n"
+	h.expect(t, h.run("update"), 0, []string{"Downloading v9.9.9 for darwin/arm64 …", "origin, signature, checksum and version verified",
+		"Updated: smartdisk v9.9.9"}, nil)
+	if got, _ := os.ReadFile(exe); string(got) != string(bin) {
+		t.Errorf("binary %q", got)
+	}
+
+	// Wrong version reported by the new binary: nothing is replaced.
+	h = newHarness(t)
+	release(t, h)
+	h.app.Update.RunVersion = func(context.Context, string) (string, error) { return "smartdisk v0.1.0", nil }
+	exe2 := filepath.Join(t.TempDir(), "smartdisk")
+	_ = os.WriteFile(exe2, []byte("old"), 0o755)
+	h.app.Executable = func() (string, error) { return exe2, nil }
+	h.app.Version = "dev"
+	h.expect(t, h.run("update", "-force"), 1, nil, []string{"refusing to update"})
+	if got, _ := os.ReadFile(exe2); string(got) != "old" {
+		t.Error("binary replaced after a failed check")
+	}
+
+	// Not writable: sudo install is used.
+	if os.Geteuid() != 0 {
+		h = newHarness(t)
+		release(t, h)
+		dir := t.TempDir()
+		exe3 := filepath.Join(dir, "smartdisk")
+		_ = os.WriteFile(exe3, []byte("old"), 0o755)
+		_ = os.Chmod(dir, 0o555)
+		t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+		h.app.Executable = func() (string, error) { return exe3, nil }
+		h.expect(t, h.run("update"), 0, []string{"is not writable – using sudo"}, nil)
+		if len(h.runs) != 1 || h.runs[0][:len("sudo install -m 755 ")] != "sudo install -m 755 " {
+			t.Errorf("runs %v", h.runs)
+		}
+		h = newHarness(t)
+		release(t, h)
+		h.runErr = errors.New("sudo: a password is required")
+		h.app.Executable = func() (string, error) { return exe3, nil }
+		h.expect(t, h.run("update"), 1, nil, []string{"Error replacing"})
+	}
+
+	h = newHarness(t)
+	release(t, h)
+	h.app.Executable = func() (string, error) { return "", errors.New("no executable") }
+	h.expect(t, h.run("update"), 1, nil, []string{"Error: no executable"})
+}
+
+func TestUpdateHint(t *testing.T) {
+	h := newHarness(t)
+	release(t, h)
+	h.app.StderrTTY = true
+	h.expect(t, h.run("list"), 0, nil, []string{"smartdisk v9.9.9 is available (you have v0.5.0) – run `smartdisk update`"})
+
+	// Not after update/--version, not for dev builds, not when disabled.
+	for _, tc := range []struct {
+		args []string
+		mod  func(h *harness)
+	}{
+		{[]string{"--version"}, nil},
+		{[]string{"list"}, func(h *harness) { h.app.Version = "dev" }},
+		{[]string{"list"}, func(h *harness) { h.app.StderrTTY = false }},
+		{[]string{"list"}, func(h *harness) { h.app.Euid = 0 }},
+		{[]string{"list"}, func(h *harness) {
+			h.app.Getenv = func(k string) string { return map[string]string{"SMARTDISK_NO_UPDATE_CHECK": "1"}[k] }
+		}},
+	} {
+		h := newHarness(t)
+		release(t, h)
+		h.app.StderrTTY = true
+		if tc.mod != nil {
+			tc.mod(h)
+		}
+		h.run(tc.args...)
+		if h.err() != "" {
+			t.Errorf("%v: hint printed: %q", tc.args, h.err())
+		}
+	}
+}

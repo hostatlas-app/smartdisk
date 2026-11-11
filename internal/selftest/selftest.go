@@ -93,6 +93,11 @@ type Waiter struct {
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
+	// A cancelled context wins even when the timer is also ready (select
+	// would otherwise pick at random).
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {

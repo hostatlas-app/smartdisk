@@ -1,0 +1,27 @@
+━━ disk12 · Elements 25A3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Health                  ● UNKNOWN
+  Model                   Elements 25A3
+  USB device              Western Digital Elements 25A3  [1058:25a3]
+  Serial number           5QG65M7F  (USB ID 35514736354D3746)
+  Capacity                12.0 TB  (12,000,105,070,592 bytes)
+  Type                    unknown
+  Interface               USB 3 (5 Gbit/s) · external
+
+  SMART                   SMART data not available
+                          macOS does not pass SMART commands through to USB drives.
+                          Read SMART over USB: sudo smartdisk usb disk12  (briefly ejects the drive)
+                          Check the surface:  sudo smartdisk test disk12
+
+━━ disk4 · RTL9210B-CG ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Health                  ● UNKNOWN
+  Model                   RTL9210B-CG
+  USB device              Realtek RTL9210B-CG  [0bda:9210]
+  Capacity                1.0 TB  (1,000,204,886,016 bytes)
+  Type                    SSD
+  Interface               USB 3 (10 Gbit/s) · external
+
+  SMART                   SMART data not available
+                          macOS does not pass SMART commands through to USB drives.
+                          Not readable over USB: USB-to-NVMe adapter (Realtek RTL9210) – SMART over USB is not supported for these yet
+                          Check the surface:  sudo smartdisk test disk4
+

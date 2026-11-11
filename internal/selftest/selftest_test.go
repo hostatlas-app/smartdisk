@@ -256,6 +256,12 @@ func TestWaitDefaults(t *testing.T) {
 	if err := sleepCtx(context.Background(), time.Millisecond); err != nil {
 		t.Error(err)
 	}
+	// A cancelled context always wins over an expired timer.
+	for i := 0; i < 1000; i++ {
+		if err := sleepCtx(ctx, 0); err == nil {
+			t.Fatal("cancelled context ignored")
+		}
+	}
 }
 
 func TestOutcomeEmpty(t *testing.T) {

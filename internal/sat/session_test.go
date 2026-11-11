@@ -1,6 +1,6 @@
 // Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
-package sat
+package sat_test
 
 import (
 	"errors"
@@ -10,11 +10,13 @@ import (
 
 	"github.com/hostatlas-app/smartdisk/internal/ata"
 	"github.com/hostatlas-app/smartdisk/internal/drivedb"
+	"github.com/hostatlas-app/smartdisk/internal/sat"
+	"github.com/hostatlas-app/smartdisk/internal/sat/sattest"
 )
 
 // fakeHandle records the session's driver handling around a fake adapter.
 type fakeHandle struct {
-	*fakeAdapter
+	*sattest.Adapter
 	calls                       []string
 	detachErr, claimErr, attErr error
 }
@@ -51,7 +53,7 @@ func (v *fakeVolumes) Mount(id string) error {
 }
 
 func newSession(t *testing.T) (*fakeHandle, *fakeVolumes) {
-	h := &fakeHandle{fakeAdapter: newFakeAdapter(t)}
+	h := &fakeHandle{Adapter: sattest.New(t)}
 	return h, &fakeVolumes{h: h}
 }
 
@@ -60,7 +62,7 @@ func TestSessionHappyPath(t *testing.T) {
 	var logs []string
 	logf := func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }
 	var model string
-	err := Session(h, vol, "disk4", logf, func(d *Device) error {
+	err := sat.Session(h, vol, "disk4", logf, func(d *sat.Device) error {
 		h.calls = append(h.calls, "fn")
 		s, err := d.ReadSectors(drivedb.New(""), logf)
 		if err != nil {
@@ -89,7 +91,7 @@ func TestSessionAlwaysHandsBack(t *testing.T) {
 	boom := errors.New("boom")
 	t.Run("fn fails", func(t *testing.T) {
 		h, vol := newSession(t)
-		err := Session(h, vol, "disk4", nolog, func(*Device) error { return boom })
+		err := sat.Session(h, vol, "disk4", nolog, func(*sat.Device) error { return boom })
 		if !errors.Is(err, boom) {
 			t.Errorf("err = %v", err)
 		}
@@ -101,7 +103,7 @@ func TestSessionAlwaysHandsBack(t *testing.T) {
 		h, vol := newSession(t)
 		func() {
 			defer func() { _ = recover() }()
-			_ = Session(h, vol, "disk4", nolog, func(*Device) error { panic("bug") })
+			_ = sat.Session(h, vol, "disk4", nolog, func(*sat.Device) error { panic("bug") })
 		}()
 		if got := strings.Join(h.calls, ","); !strings.HasSuffix(got, "release 0,attach 0") {
 			t.Errorf("calls %s", got)
@@ -110,7 +112,7 @@ func TestSessionAlwaysHandsBack(t *testing.T) {
 	t.Run("claim fails", func(t *testing.T) {
 		h, vol := newSession(t)
 		h.claimErr = boom
-		err := Session(h, vol, "disk4", nolog, func(*Device) error { t.Error("fn called"); return nil })
+		err := sat.Session(h, vol, "disk4", nolog, func(*sat.Device) error { t.Error("fn called"); return nil })
 		if !errors.Is(err, boom) || !strings.Contains(err.Error(), "claim") {
 			t.Errorf("err = %v", err)
 		}
@@ -122,7 +124,7 @@ func TestSessionAlwaysHandsBack(t *testing.T) {
 		h, vol := newSession(t)
 		h.attErr = boom
 		var logs []string
-		err := Session(h, vol, "disk4", func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }, func(*Device) error { return nil })
+		err := sat.Session(h, vol, "disk4", func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }, func(*sat.Device) error { return nil })
 		if err != nil {
 			t.Error(err)
 		}
@@ -136,8 +138,8 @@ func TestSessionEarlyFailures(t *testing.T) {
 	boom := errors.New("boom")
 	t.Run("descriptor unreadable", func(t *testing.T) {
 		h, vol := newSession(t)
-		h.ctrlErr = boom
-		if err := Session(h, vol, "disk4", nolog, nil); !errors.Is(err, boom) {
+		h.CtrlErr = boom
+		if err := sat.Session(h, vol, "disk4", nolog, nil); !errors.Is(err, boom) {
 			t.Errorf("err = %v", err)
 		}
 		if len(h.calls) != 0 {
@@ -146,8 +148,8 @@ func TestSessionEarlyFailures(t *testing.T) {
 	})
 	t.Run("no BOT interface", func(t *testing.T) {
 		h, vol := newSession(t)
-		h.config = []byte{9, 2, 9, 0, 0, 1, 0, 0x80, 50}
-		if err := Session(h, vol, "disk4", nolog, nil); !errors.Is(err, ErrNoBOT) {
+		h.Config = []byte{9, 2, 9, 0, 0, 1, 0, 0x80, 50}
+		if err := sat.Session(h, vol, "disk4", nolog, nil); !errors.Is(err, sat.ErrNoBOT) {
 			t.Errorf("err = %v", err)
 		}
 		if len(h.calls) != 0 {
@@ -157,7 +159,7 @@ func TestSessionEarlyFailures(t *testing.T) {
 	t.Run("disk busy", func(t *testing.T) {
 		h, vol := newSession(t)
 		vol.unmountErr = boom
-		if err := Session(h, vol, "disk4", nolog, nil); !errors.Is(err, boom) || !strings.Contains(err.Error(), "in use") {
+		if err := sat.Session(h, vol, "disk4", nolog, nil); !errors.Is(err, boom) || !strings.Contains(err.Error(), "in use") {
 			t.Errorf("err = %v", err)
 		}
 		if got := strings.Join(h.calls, ","); got != "unmount disk4" {
@@ -168,7 +170,7 @@ func TestSessionEarlyFailures(t *testing.T) {
 		h, vol := newSession(t)
 		h.detachErr = boom
 		vol.mntErr = errors.New("mount failed")
-		err := Session(h, vol, "disk4", nolog, nil)
+		err := sat.Session(h, vol, "disk4", nolog, nil)
 		if !errors.Is(err, boom) || !errors.Is(err, vol.mntErr) {
 			t.Errorf("err = %v", err)
 		}

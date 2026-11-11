@@ -1,0 +1,11 @@
+━━ HD-CVSBR-38SFH · WDC WD120EDBZ-11B1HA0 · 2 report(s) ━━━━━━━━━━━━━━━━
+  Serial number           5QG65M7F
+  Drive page              https://smartdisk.cloud/d/HD-CVSBR-38SFH
+
+  DATE        REPORT          HEALTH         HOURS   CYCLES  REALLOC
+  2026-11-09  HA-Y6CN7-BY2PP  GOOD           4,505      919        0
+  2026-11-08  HA-XKSCQ-3D87R  CAUTION            –      919        0
+                              ▲ power-on hours are lower than in an earlier report – SMART data may have been reset
+                              ▲ something_new
+  2026-11-07  HA-AAAAA-BBBBB  BAD               10        1      800
+  2026-11-06  HA-CCCCC-DDDDD  UNKNOWN            –        –        –

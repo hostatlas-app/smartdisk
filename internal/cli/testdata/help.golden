@@ -1,0 +1,33 @@
+smartdisk v0.5.0 – disk health check for macOS
+Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+
+Usage:
+  smartdisk                   choose disks from a list and show their report
+                              (without a terminal: report for all disks)
+  smartdisk list              short overview of all physical disks
+  smartdisk info <disk>…      detailed report (e.g. smartdisk info disk4)
+  sudo smartdisk test [<disk>] [-full]
+                              surface read test (read-only)
+  smartdisk selftest [<disk>] [-extended] [-status]
+                              run the drive's own self-test (USB disks: with sudo)
+  sudo smartdisk usb [<disk>] read SMART directly over USB (experimental;
+                              needs libusb, briefly ejects the disk)
+  smartdisk pdf [<disk>…] [-o file.pdf] [-usb] [-cloud]
+                              export the report as a PDF file; -cloud also stores
+                              it in the HostAtlas disk cloud and prints the report ID
+  smartdisk upload [<disk>…] [-usb] [-y]
+                              store reports in the HostAtlas disk cloud
+  smartdisk lookup <report-id> | <drive-id> | <model> <serial>
+                              show a stored report or the history of a drive
+  smartdisk install [smartmontools|libusb]
+                              install the optional helpers with Homebrew
+  smartdisk update [-check]   update to the latest release (signature-verified)
+  smartdisk --info            version, system and component information
+  smartdisk --help            this help
+
+<disk> can be disk4, /dev/disk4 or a partition such as disk4s2.
+Without <disk>, an interactive list lets you choose.
+
+SMART data is read directly through macOS (IOKit) – no extra tools needed.
+Optional: libusb for USB disks, smartmontools for the drive database.
+Cloud endpoint: SMARTDISK_CLOUD_URL (default: the HostAtlas disk cloud).
