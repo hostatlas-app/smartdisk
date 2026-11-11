@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "disk": {
+    "id": "disk12",
+    "model": "Elements 25A3",
+    "protocol": "USB",
+    "os_smart_status": "Not Supported",
+    "size_bytes": 12000105070592,
+    "block_size": 512,
+    "internal": false,
+    "kind": "unknown",
+    "usb": {
+      "vendor": "Western Digital",
+      "product": "Elements 25A3",
+      "vendor_id": "1058",
+      "product_id": "25a3",
+      "speed": "USB 3 (5 Gbit/s)",
+      "smart_over_usb": false,
+      "unsupported": "USB-to-NVMe adapter (Realtek RTL9210) – not supported"
+    }
+  },
+  "has_smart": false,
+  "error": "no SMART-capable driver for this disk",
+  "health": {
+    "level": "UNKNOWN",
+    "reasons": [],
+    "notes": []
+  },
+  "values": {},
+  "attributes": [],
+  "self_tests": []
+}
