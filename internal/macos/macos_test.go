@@ -449,3 +449,19 @@ func TestUSBError(t *testing.T) {
 		t.Errorf("other %v", other)
 	}
 }
+
+func TestLibusbCandidates(t *testing.T) {
+	got := LibusbCandidates("/Applications/SmartDisk.app/Contents/Helpers/smartdisk")
+	if got[0] != "/Applications/SmartDisk.app/Contents/Frameworks/libusb-1.0.0.dylib" {
+		t.Errorf("bundled copy not first: %v", got)
+	}
+	if len(got) != len(LibusbPaths)+1 || got[1] != LibusbPaths[0] {
+		t.Errorf("fallbacks %v", got)
+	}
+	if got := LibusbCandidates(""); len(got) != len(LibusbPaths) {
+		t.Errorf("without executable: %v", got)
+	}
+	if engineExecutable() == "" {
+		t.Error("test binary has no executable path")
+	}
+}
