@@ -36,6 +36,18 @@ another directory.
 
 smartdisk currently runs on **macOS only** (it uses diskutil, IOKit and libusb).
 
+Update to the latest release at any time:
+
+```bash
+smartdisk update            # or: smartdisk update -check
+```
+
+`smartdisk update` downloads the new binary and only installs it when both the SHA-256 checksum
+and the Ed25519 signature of `checksums.txt` verify against the public key compiled into
+smartdisk – a tampered release bucket cannot push a manipulated binary. In a terminal, smartdisk
+checks at most once a day whether a newer version exists and prints a one-line hint
+(`SMARTDISK_NO_UPDATE_CHECK=1` turns this off).
+
 ## Quick start
 
 ```bash
@@ -127,6 +139,7 @@ sudo cp smartdisk /usr/local/bin/
 | `smartdisk lookup HD-XXXXX-XXXXX` | Show the report history of a drive (by drive ID) |
 | `smartdisk lookup "<model>" <serial>` | Show the report history of a drive (by model and serial) |
 | `smartdisk install` | Install smartmontools and libusb with Homebrew (`-y` skips the prompt) |
+| `smartdisk update` | Update to the latest release (signature-verified); `-check` only checks |
 | `smartdisk --info` | Version, copyright, system, component status and disks |
 
 Options for `test`: `-samples N`, `-chunk MiB`, `-seq GiB`, `-slow ms` (threshold for a “slow read”, default 500).
@@ -334,6 +347,7 @@ ASMedia ASM2362) – these need vendor-specific commands.
 | `pdf.go` | PDF export with a small built-in PDF writer |
 | `cloud.go` | Cloud upload, lookup and report payload |
 | `cloud/` | Cloudflare Worker backend of the disk cloud |
+| `update.go` | `smartdisk update` and the daily update hint |
 | `tools/signrelease` | Ed25519 key generation, signing and verification of release checksums |
 | `tools/releaselayout` | Builds the release bucket layout and `version.json` |
 | `scripts/` | `install.sh` and the R2 upload script |

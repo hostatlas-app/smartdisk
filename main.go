@@ -49,6 +49,7 @@ Usage:
                               show a stored report or the history of a drive
   smartdisk install [smartmontools|libusb]
                               install the optional helpers with Homebrew
+  smartdisk update [-check]   update to the latest release (signature-verified)
   smartdisk --info            version, system and component information
   smartdisk --help            this help
 
@@ -63,42 +64,53 @@ Cloud endpoint: SMARTDISK_CLOUD_URL (default: the HostAtlas disk cloud).
 
 func main() {
 	args := os.Args[1:]
+	code := run(args)
+	if len(args) == 0 || (args[0] != "update" && args[0] != "--version" && args[0] != "-v" && args[0] != "version") {
+		updateHint()
+	}
+	os.Exit(code)
+}
+
+func run(args []string) int {
 	if len(args) == 0 {
-		os.Exit(cmdInfo(nil))
+		return cmdInfo(nil)
 	}
 	switch args[0] {
 	case "list", "ls":
-		os.Exit(cmdList())
+		return cmdList()
 	case "info":
-		os.Exit(cmdInfo(args[1:]))
+		return cmdInfo(args[1:])
 	case "test":
-		os.Exit(cmdTest(args[1:]))
+		return cmdTest(args[1:])
 	case "usb":
-		os.Exit(cmdUSB(args[1:]))
+		return cmdUSB(args[1:])
 	case "pdf":
-		os.Exit(cmdPDF(args[1:]))
+		return cmdPDF(args[1:])
 	case "install":
-		os.Exit(cmdInstall(args[1:]))
+		return cmdInstall(args[1:])
 	case "selftest":
-		os.Exit(cmdSelftest(args[1:]))
+		return cmdSelftest(args[1:])
 	case "upload":
-		os.Exit(cmdUpload(args[1:]))
+		return cmdUpload(args[1:])
 	case "lookup":
-		os.Exit(cmdLookup(args[1:]))
+		return cmdLookup(args[1:])
+	case "update":
+		return cmdUpdate(args[1:])
 	case "--info", "-i", "about":
-		os.Exit(cmdAbout())
+		return cmdAbout()
 	case "-h", "--help", "help":
 		usage()
+		return 0
 	case "-v", "--version", "version":
 		fmt.Printf("smartdisk %s\n%s\n", versionString(), copyright)
-	default:
-		if looksLikeDisk(args[0]) {
-			os.Exit(cmdInfo(args))
-		}
-		fmt.Fprintf(os.Stderr, "Unknown command %q.\n\n", args[0])
-		usage()
-		os.Exit(2)
+		return 0
 	}
+	if looksLikeDisk(args[0]) {
+		return cmdInfo(args)
+	}
+	fmt.Fprintf(os.Stderr, "Unknown command %q.\n\n", args[0])
+	usage()
+	return 2
 }
 
 func cmdList() int {
