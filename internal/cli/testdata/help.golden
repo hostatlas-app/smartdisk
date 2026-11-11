@@ -14,9 +14,9 @@ Usage:
                               needs libusb, briefly ejects the disk)
   smartdisk pdf [<disk>…] [-o file.pdf] [-usb] [-cloud]
                               export the report as a PDF file; -cloud also stores
-                              it in the HostAtlas disk cloud and prints the report ID
+                              it in the HostAtlas SmartDisk Cloud and prints the report ID
   smartdisk upload [<disk>…] [-usb] [-y]
-                              store reports in the HostAtlas disk cloud
+                              store reports in the HostAtlas SmartDisk Cloud
   smartdisk lookup <report-id> | <drive-id> | <model> <serial>
                               show a stored report or the history of a drive
   smartdisk install [smartmontools|libusb]
@@ -30,4 +30,4 @@ Without <disk>, an interactive list lets you choose.
 
 SMART data is read directly through macOS (IOKit) – no extra tools needed.
 Optional: libusb for USB disks, smartmontools for the drive database.
-Cloud endpoint: SMARTDISK_CLOUD_URL (default: the HostAtlas disk cloud).
+Cloud endpoint: SMARTDISK_CLOUD_URL (default: the HostAtlas SmartDisk Cloud).

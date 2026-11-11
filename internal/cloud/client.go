@@ -1,6 +1,6 @@
 // Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
-// Package cloud talks to the HostAtlas disk cloud: it builds report uploads
+// Package cloud talks to the HostAtlas SmartDisk Cloud: it builds report uploads
 // (including the unmodified sectors read from the drive), uploads them and
 // looks up stored reports and drive histories.
 package cloud

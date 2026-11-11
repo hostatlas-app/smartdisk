@@ -3,7 +3,7 @@
 A fast disk health check for the macOS terminal, in the spirit of CrystalDiskInfo:
 health verdict (GOOD / CAUTION / BAD), power-on hours, temperature, SMART attributes,
 a surface read test, PDF reports, SMART for USB hard disks (which macOS normally does not
-allow) – and the HostAtlas disk cloud, which stores reports unmodified under a unique ID.
+allow) – and the HostAtlas SmartDisk Cloud, which stores reports unmodified under a unique ID.
 
 Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
@@ -19,7 +19,7 @@ Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
   the drive's own short/extended self-test.
 - **CrystalDiskInfo-style rating** – GOOD / CAUTION / BAD with reasons, power-on hours, temperature
   history, SMR/CMR, usage profile, known firmware issues, full attribute table.
-- **Reports** – colour terminal output, PDF export, and the open **HostAtlas disk cloud**: every
+- **Reports** – colour terminal output, PDF export, and the open **HostAtlas SmartDisk Cloud**: every
   check gets a shareable report ID, every drive a stable drive ID with its full history.
 
 ## Install
@@ -141,7 +141,7 @@ sudo cp smartdisk /usr/local/bin/
 | `smartdisk pdf` | Export the report as a PDF (disk list, or `smartdisk pdf disk0 disk12`) |
 | `sudo smartdisk pdf -usb` | PDF including SMART of USB disks read over USB |
 | `smartdisk pdf -cloud` | PDF whose reports are also stored in the cloud; the report ID is printed in the PDF |
-| `smartdisk upload` | Store reports in the HostAtlas disk cloud (`-usb` for USB disks, `-y` skips the prompt) |
+| `smartdisk upload` | Store reports in the HostAtlas SmartDisk Cloud (`-usb` for USB disks, `-y` skips the prompt) |
 | `smartdisk lookup HA-XXXXX-XXXXX` | Show a stored report |
 | `smartdisk lookup HD-XXXXX-XXXXX` | Show the report history of a drive (by drive ID) |
 | `smartdisk lookup "<model>" <serial>` | Show the report history of a drive (by model and serial) |
@@ -164,9 +164,9 @@ Options for `pdf`: `-o file.pdf` (default `smartdisk-report-<host>-<date>.pdf` i
 Without a disk argument, smartdisk shows an interactive list. If the output is redirected
 (pipe, script), `smartdisk` prints the report for all disks instead.
 
-## HostAtlas disk cloud
+## HostAtlas SmartDisk Cloud
 
-Reports can be stored in the HostAtlas disk cloud – an **open database** at
+Reports can be stored in the HostAtlas SmartDisk Cloud – an **open database** at
 <https://smartdisk.cloud> – for example to document the condition of a
 drive before selling or after buying it. Anyone can look up a report or a drive there.
 
@@ -357,7 +357,7 @@ separately tested packages under `internal/`:
 
 | Path | Contents |
 |---|---|
-| `cloud/` | Cloudflare Worker backend of the disk cloud |
+| `cloud/` | Cloudflare Worker backend of the HostAtlas SmartDisk Cloud |
 | `tools/signrelease` | Ed25519 key generation, signing and verification of release checksums |
 | `tools/releaselayout` | Builds the release bucket layout and `version.json` |
 | `scripts/` | `install.sh` and the R2 upload script |

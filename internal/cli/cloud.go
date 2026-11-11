@@ -104,7 +104,7 @@ func (a *App) cmdUpload(ctx context.Context, args []string) int {
 	}
 
 	if !*yes && a.Interactive {
-		a.printf("\nThe following will be stored permanently in the HostAtlas disk cloud (%s):\n", a.Cloud.BaseURL)
+		a.printf("\nThe following will be stored permanently in the HostAtlas SmartDisk Cloud (%s):\n", a.Cloud.BaseURL)
 		for _, it := range items {
 			a.printf("  • %s  %s  serial %s  (%s)\n", it.d.ID, it.s.ModelName, it.s.SerialNumber, term.Bytes(float64(len(it.body))))
 		}
@@ -250,9 +250,10 @@ func (a *App) askUpload(what, drive string) bool {
 	if drive == "" {
 		drive = "its drive ID"
 	}
-	a.println(a.paint(term.Dim, "  The HostAtlas disk cloud is an open database of disk checks. Your check is stored unmodified\n"+
-		"  and gets its own report ID, which you can share – e.g. when selling the drive. All checks of this\n"+
-		"  drive are kept together under "+drive+", so anyone can see how it has changed over time.\n"+
+	a.println(a.paint(term.Dim, "  The HostAtlas SmartDisk Cloud is an open database of disk checks. Your check is stored\n"+
+		"  unmodified and gets its own report ID, which you can share – e.g. when selling the drive.\n"+
+		"  All checks of this drive are kept together under "+drive+", so anyone can see how it has\n"+
+		"  changed over time.\n"+
 		"  Only drive data is sent – no host name, user name or files."))
 	if !a.ask(a.paint(term.Bold, "Upload "+what+" to the HostAtlas SmartDisk Cloud? [y/N] "), false) {
 		a.println()

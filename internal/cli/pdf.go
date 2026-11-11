@@ -32,7 +32,7 @@ func (a *App) cmdPDF(ctx context.Context, args []string) int {
 	fs := a.newFlags("pdf", "Usage: smartdisk pdf [<disk>…] [-o file.pdf] [-usb] [-cloud]")
 	outPath := fs.String("o", "", "output file (default: smartdisk-report-<host>-<date>.pdf)")
 	withUSB := fs.Bool("usb", false, "read SMART of USB disks over USB (needs sudo and libusb; briefly ejects them)")
-	withCloud := fs.Bool("cloud", false, "store each report in the HostAtlas disk cloud and print its report ID in the PDF")
+	withCloud := fs.Bool("cloud", false, "store each report in the HostAtlas SmartDisk Cloud and print its report ID in the PDF")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil {
 		return 2

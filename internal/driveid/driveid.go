@@ -1,6 +1,6 @@
 // Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
-// Package driveid computes the stable drive ID of the smartdisk cloud
+// Package driveid computes the stable drive ID of the HostAtlas SmartDisk Cloud
 // (HD-XXXXX-XXXXX) from a drive's model and serial number.
 //
 // The algorithm must match driveIdFor in cloud/src/index.ts exactly; both
