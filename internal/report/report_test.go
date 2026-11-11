@@ -169,8 +169,6 @@ func TestReportProblems(t *testing.T) {
 }
 
 func TestDiskList(t *testing.T) {
-	_, ssdData := appleSSD(t)
-	_ = ssdData
 	apple, _ := appleSSD(t)
 	failing := &disk.Disk{ID: "disk6", Model: "OLD HDD", Protocol: "SATA", SMARTStatus: "Failing", Size: 2e12, SolidState: ptr(false), Internal: true}
 	odd := &disk.Disk{ID: "disk7", Model: "Card Reader", Protocol: "USB", SMARTStatus: "Unknown", Size: 64e9,

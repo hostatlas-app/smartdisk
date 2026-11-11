@@ -45,7 +45,7 @@ func TestCompareVersions(t *testing.T) {
 func TestEmbeddedReleaseKey(t *testing.T) {
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(releasePublicKey))
 	if err != nil || len(raw) != ed25519.PublicKeySize {
-		t.Fatal("release/release.pub must be embedded as a valid Ed25519 public key")
+		t.Fatal("internal/update/release.pub must be embedded as a valid Ed25519 public key")
 	}
 }
 

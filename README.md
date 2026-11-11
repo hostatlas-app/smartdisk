@@ -217,7 +217,7 @@ runner:
 
 1. tests, then GoReleaser builds `smartdisk-darwin-amd64` and `smartdisk-darwin-arm64` (cgo),
 2. `checksums.txt` is signed with Ed25519 (`tools/signrelease`, key in the secret
-   `SMARTDISK_SIGNING_KEY`, public key in [release/release.pub](release/release.pub)),
+   `SMARTDISK_SIGNING_KEY`, public key in [internal/update/release.pub](internal/update/release.pub)),
 3. `tools/releaselayout` assembles the bucket layout, the signature is verified and the binaries
    are smoke-tested,
 4. `scripts/publish-r2.sh` uploads to the R2 bucket `smartdisk-releases`
@@ -243,7 +243,7 @@ Verify a download yourself:
 ```bash
 curl -fsSLO https://releases.smartdisk.io/latest/checksums.txt
 curl -fsSLO https://releases.smartdisk.io/latest/checksums.txt.sig
-go run ./tools/signrelease verify -pub release/release.pub -in checksums.txt -sig checksums.txt.sig
+go run ./tools/signrelease verify -pub internal/update/release.pub -in checksums.txt -sig checksums.txt.sig
 ```
 
 Local dry run: `goreleaser release --snapshot --clean` (needs `SMARTDISK_SIGNING_KEY`), then

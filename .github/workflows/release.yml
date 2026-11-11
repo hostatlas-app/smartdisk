@@ -59,7 +59,7 @@ jobs:
       - name: Verify signature with the committed public key
         run: |
           tag="${GITHUB_REF_NAME}"
-          go run ./tools/signrelease verify -pub release/release.pub \
+          go run ./tools/signrelease verify -pub internal/update/release.pub \
             -in "dist/publish/$tag/checksums.txt" -sig "dist/publish/$tag/checksums.txt.sig"
 
       - name: Smoke-test the binary

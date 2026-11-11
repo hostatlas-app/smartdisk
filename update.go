@@ -5,7 +5,7 @@ package main
 // Self-update from the release bucket (releases.smartdisk.io).
 //
 // Trust chain: version.json → checksums.txt, verified with the Ed25519 public
-// key compiled into this binary (release/release.pub) → SHA-256 of the binary.
+// key compiled into this binary (internal/update/release.pub) → SHA-256 of the binary.
 // A manipulated bucket (binary *and* checksums.txt replaced) is still rejected,
 // because only the release workflow holds the private signing key.
 
@@ -14,13 +14,13 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
-	_ "embed"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/hostatlas-app/smartdisk/internal/update"
 	"io"
 	"net"
 	"net/http"
@@ -34,8 +34,8 @@ import (
 	"time"
 )
 
-//go:embed release/release.pub
-var releasePublicKey string
+// releasePublicKey is embedded by internal/update (internal/update/release.pub).
+var releasePublicKey = update.PublicKey
 
 const defaultReleaseURL = "https://releases.smartdisk.io"
 
