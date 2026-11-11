@@ -201,6 +201,22 @@ var (
 	cmrRe = regexp.MustCompile(`\bCMR\b`)
 )
 
+// RealCycles is the highest power-cycle count of SMART, Device Statistics and
+// FARM (or -1), so that usage figures stay meaningful when SMART was reset.
+func RealCycles(d *smart.Data) int64 {
+	var m int64 = -1
+	if d.PowerCycleCount != nil {
+		m = *d.PowerCycleCount
+	}
+	if d.DevStats != nil && d.DevStats.PowerOnResets != nil {
+		m = max(m, *d.DevStats.PowerOnResets)
+	}
+	if d.Farm != nil && d.Farm.PowerCycles > 0 {
+		m = max(m, d.Farm.PowerCycles)
+	}
+	return m
+}
+
 // Recording returns "SMR", "CMR" or "" (unknown), from FARM or the drive database.
 func Recording(d *smart.Data) string {
 	if d.Farm != nil && d.Farm.Recording != "" {

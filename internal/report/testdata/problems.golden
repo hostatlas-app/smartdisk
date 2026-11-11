@@ -1,0 +1,39 @@
+━━ disk12 · ST4000DM004-2CV104 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Health                  ● BAD
+                          ▲ 8 reallocated (bad) sectors
+                          ▲ attribute 0A (Spin_Retry_Count) is at or below the vendor threshold
+                          ▲ last self-test failed (Short offline, at 12 h): Completed: read failure
+                          ▲ SMART shows 12 power-on hours, but the device statistics shows 31,230 h – the SMART data was probably reset
+                          ▲ SMART shows 12 power-on hours, but the Seagate FARM log shows 31,234 h – the SMART data was probably reset
+                          ▲ SMART shows 3 power cycles, but the Seagate FARM log shows 75 – the SMART data was probably reset
+  Model                   ST4000DM004-2CV104
+  Model family            Seagate BarraCuda 3.5 (SMR)
+  Serial number           ZL2ABCDE
+  Drive ID                HD-XVDS3-5CRSE
+  Firmware                0001
+  USB device              Western Digital Elements 25A3  [1058:25a3]
+  Capacity                12.0 TB  (12,000,105,070,592 bytes)
+  Type                    HDD, 5,425 rpm
+  Interface               USB 3 (5 Gbit/s) · external
+  Temperature             56 °C
+  Power-on hours          12 h
+  Power cycles            3
+  Usage                   ≈ 416.5 h per power-on – mostly continuous operation (server / NAS)
+  Hours cross-check       ✗ mismatch – SMART 12 h · device statistics 31,230 h · Seagate FARM log 31,234 h
+  Recording               SMR (shingled magnetic recording)
+  Manufactured            2023, week 48
+  Lifetime temperature    highest 61 °C
+  Enclosure               the enclosure reports serial WD-WX11D0000000 – the drive inside is ZL2ABCDE (it may not be the original drive of this enclosure)
+  Self-test               running – 50 % remaining
+  Last self-test          Short offline – Completed: read failure (at 12 h)
+  Note                    2 spin-up retries – check the motor or power supply
+  Note                    56 °C is warm for a hard disk (ideally below 45 °C)
+  Note                    SMR (shingled) recording – slow sustained writes, not recommended for RAID/NAS
+  Data source             USB (ATA PASS-THROUGH)
+
+     ID  Attribute                    Value Worst Thresh  Raw value
+  ●  05  Reallocated_Sector_Ct          100   100     10  8
+  ●  09  Power_On_Hours                 100   100      0  12h
+  ●  0A  Spin_Retry_Count                90    80     97  2
+  ●  C5  Current_Pending_Sector         100   100      0  0
+

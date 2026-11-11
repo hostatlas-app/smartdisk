@@ -10,6 +10,7 @@
 package drivedb
 
 import (
+	"fmt"
 	"os"
 	"regexp"
 	"strconv"
@@ -42,6 +43,63 @@ type DB struct {
 	Version  string // e.g. "r5706, 2025-04-27"
 	defaults map[int]AttrDef
 	entries  []Entry
+	usb      []usbEntry
+}
+
+// usbEntry is a "USB: …" entry: a vendor:product pattern and its device type.
+type usbEntry struct {
+	name    string
+	idRe    *regexp.Regexp
+	devType string // from "-d TYPE", e.g. "sat", "sntrealtek"
+}
+
+// USBBridge describes how a USB adapter carries SMART commands.
+type USBBridge struct {
+	Name    string // e.g. "Realtek RTL9210"
+	DevType string // smartctl device type: "sat", "sntrealtek", "sntjmicron", "sntasmedia", …
+}
+
+// NVMe reports whether the adapter is a USB-to-NVMe bridge (vendor-specific
+// pass-through instead of SAT).
+func (b USBBridge) NVMe() bool { return strings.HasPrefix(b.DevType, "snt") }
+
+// FallbackNVMeBridges are well-known USB-to-NVMe adapters, used when
+// drivedb.h is not installed (IDs from the smartmontools drive database).
+var FallbackNVMeBridges = map[[2]uint16]string{
+	{0x0bda, 0x9210}: "Realtek RTL9210", {0x0bda, 0x9211}: "Realtek RTL9211", {0x2eb9, 0x9211}: "Realtek RTL9211",
+	{0x0bda, 0x9220}: "Realtek RTL9220", {0x152d, 0x0583}: "JMicron JMS583", {0x152d, 0xa583}: "JMicron JMS583",
+	{0x174c, 0x2362}: "ASMedia ASM2362", {0x174c, 0x2364}: "ASMedia ASM2364",
+	{0x04e8, 0x4001}: "Samsung Portable SSD T7", {0x04e8, 0x61fb}: "Samsung Portable SSD T7",
+	{0x04e8, 0x61fd}: "Samsung Portable SSD T9", {0x0781, 0x55ae}: "SanDisk Extreme",
+}
+
+var devTypeRe = regexp.MustCompile(`-d\s+(\S+)`)
+
+// LookupUSB returns what the drive database knows about a USB adapter.
+func (db *DB) LookupUSB(vid, pid uint16) (USBBridge, bool) {
+	id := fmt.Sprintf("0x%04x:0x%04x", vid, pid)
+	for _, u := range db.usb {
+		if u.idRe.MatchString(id) {
+			return USBBridge{Name: u.name, DevType: u.devType}, true
+		}
+	}
+	if name, ok := FallbackNVMeBridges[[2]uint16{vid, pid}]; ok {
+		return USBBridge{Name: name, DevType: "snt"}, true
+	}
+	return USBBridge{}, false
+}
+
+// usbName turns "USB: Samsung Portable SSD T7; ASMedia ASM2362" into a
+// readable name (product and chip, whichever are present).
+func usbName(family string) string {
+	parts := strings.SplitN(strings.TrimPrefix(family, "USB:"), ";", 2)
+	var out []string
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // Match is the result of a lookup.
@@ -51,15 +109,24 @@ type Match struct {
 	Warning string // known issue for this model/firmware, "" if none
 }
 
-// Fallback is used for attributes when drivedb.h is not available.
+// Fallback is used for attributes when drivedb.h is not available. It mirrors
+// the common entries of drivedb.h's DEFAULT section (names are facts, not code).
 var Fallback = map[int]AttrDef{
-	1: {"raw48", "Raw_Read_Error_Rate"}, 3: {"raw16(avg16)", "Spin_Up_Time"}, 4: {"raw48", "Start_Stop_Count"},
-	5: {"raw16(raw16)", "Reallocated_Sector_Ct"}, 7: {"raw48", "Seek_Error_Rate"}, 9: {"raw24(raw8)", "Power_On_Hours"},
-	10: {"raw48", "Spin_Retry_Count"}, 12: {"raw48", "Power_Cycle_Count"}, 187: {"raw48", "Reported_Uncorrect"},
-	188: {"raw48", "Command_Timeout"}, 190: {"tempminmax", "Airflow_Temperature_Cel"}, 192: {"raw48", "Power-Off_Retract_Count"},
-	193: {"raw48", "Load_Cycle_Count"}, 194: {"tempminmax", "Temperature_Celsius"}, 196: {"raw16(raw16)", "Reallocated_Event_Count"},
+	1: {"raw48", "Raw_Read_Error_Rate"}, 2: {"raw48", "Throughput_Performance"}, 3: {"raw16(avg16)", "Spin_Up_Time"},
+	4: {"raw48", "Start_Stop_Count"}, 5: {"raw16(raw16)", "Reallocated_Sector_Ct"}, 7: {"raw48", "Seek_Error_Rate"},
+	8: {"raw48", "Seek_Time_Performance"}, 9: {"raw24(raw8)", "Power_On_Hours"}, 10: {"raw48", "Spin_Retry_Count"},
+	11: {"raw48", "Calibration_Retry_Count"}, 12: {"raw48", "Power_Cycle_Count"}, 13: {"raw48", "Read_Soft_Error_Rate"},
+	22: {"raw48", "Helium_Level"}, 177: {"raw48", "Wear_Leveling_Count"}, 179: {"raw48", "Used_Rsvd_Blk_Cnt_Tot"},
+	181: {"raw48", "Program_Fail_Cnt_Total"}, 182: {"raw48", "Erase_Fail_Count_Total"}, 183: {"raw48", "Runtime_Bad_Block"},
+	184: {"raw48", "End-to-End_Error"}, 187: {"raw48", "Reported_Uncorrect"}, 188: {"raw48", "Command_Timeout"},
+	189: {"raw48", "High_Fly_Writes"}, 190: {"tempminmax", "Airflow_Temperature_Cel"}, 191: {"raw48", "G-Sense_Error_Rate"},
+	192: {"raw48", "Power-Off_Retract_Count"}, 193: {"raw48", "Load_Cycle_Count"}, 194: {"tempminmax", "Temperature_Celsius"},
+	195: {"raw48", "Hardware_ECC_Recovered"}, 196: {"raw16(raw16)", "Reallocated_Event_Count"},
 	197: {"raw48", "Current_Pending_Sector"}, 198: {"raw48", "Offline_Uncorrectable"}, 199: {"raw48", "UDMA_CRC_Error_Count"},
-	200: {"raw48", "Multi_Zone_Error_Rate"}, 241: {"raw48", "Total_LBAs_Written"}, 242: {"raw48", "Total_LBAs_Read"},
+	200: {"raw48", "Multi_Zone_Error_Rate"}, 220: {"raw48", "Disk_Shift"}, 222: {"raw48", "Loaded_Hours"},
+	223: {"raw48", "Load_Retry_Count"}, 225: {"raw48", "Load_Cycle_Count"}, 226: {"raw48", "Load-in_Time"},
+	240: {"raw48", "Head_Flying_Hours"}, 241: {"raw48", "Total_LBAs_Written"}, 242: {"raw48", "Total_LBAs_Read"},
+	254: {"raw48", "Free_Fall_Sensor"},
 }
 
 // Load reads the first existing file of paths; without one, the DB only
@@ -94,6 +161,11 @@ func New(src string) *DB {
 			}
 			continue
 		case strings.HasPrefix(e.Family, "USB:"):
+			m := devTypeRe.FindStringSubmatch(e.Presets)
+			re, err := regexp.Compile("^(?i:" + e.Model + ")$")
+			if m != nil && err == nil {
+				db.usb = append(db.usb, usbEntry{name: usbName(e.Family), idRe: re, devType: m[1]})
+			}
 			continue
 		}
 		re, err := regexp.Compile("^(?:" + e.Model + ")$")

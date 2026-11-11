@@ -258,3 +258,17 @@ func TestUsageProfile(t *testing.T) {
 		}
 	}
 }
+
+func TestRealCycles(t *testing.T) {
+	if RealCycles(&smart.Data{}) != -1 {
+		t.Error("no source")
+	}
+	d := &smart.Data{PowerCycleCount: ptr(int64(3)), DevStats: &smart.DevStats{PowerOnResets: ptr(int64(70))}}
+	if RealCycles(d) != 70 {
+		t.Error("device statistics")
+	}
+	d.Farm = &smart.Farm{PowerCycles: 75}
+	if RealCycles(d) != 75 {
+		t.Error("FARM")
+	}
+}

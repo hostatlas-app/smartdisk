@@ -1,0 +1,5 @@
+DEVICE   SIZE       TYPE CONNECTION                     SMART (OS)      MODEL
+disk0    500.3 GB   SSD  Apple Fabric · internal        ok              APPLE SSD AP0512Z
+disk6    2.0 TB     HDD  SATA · internal                FAILING         OLD HDD
+disk12   12.0 TB    –    USB 3 (5 Gbit/s) · external    not available   Western Digital Elements 25A3
+disk7    64.0 GB    –    USB 2 (480 Mbit/s) · external  Unknown         Card Reader

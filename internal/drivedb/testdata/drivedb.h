@@ -46,6 +46,18 @@ const drive_settings builtin_knowndrives[] = {
     "[[:alpha:]+",
     "", "", ""
   },
+  { "USB: ; Realtek RTL9210",
+    "0x0bda:0x9210",
+    "",
+    "",
+    "-d sntrealtek"
+  },
+  { "USB: Samsung Portable SSD T7; ASMedia ASM2362",
+    "0x04e8:0x(4001|61fb)",
+    "",
+    "",
+    "-d sntasmedia"
+  },
   { "USB: Western Digital; ",
     "0x1058:0x....",
     "",

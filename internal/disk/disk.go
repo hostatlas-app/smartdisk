@@ -1,0 +1,153 @@
+// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+
+// Package disk describes a physical disk as the operating system reports it,
+// independent of how SMART data is read.
+package disk
+
+import (
+	"encoding/hex"
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+// Disk is a physical whole disk.
+type Disk struct {
+	ID          string // e.g. "disk4"
+	Model       string // as reported by the OS (often the enclosure's name for USB)
+	Protocol    string // USB, PCI-Express, Apple Fabric, SATA, Thunderbolt …
+	SMARTStatus string // OS-level SMART state: "Verified", "Failing", "Not Supported" or ""
+	Size        int64  // bytes
+	BlockSize   int64  // bytes per block, at least 512
+	Internal    bool
+	SolidState  *bool // nil = unknown
+	USB         *USB  // set for disks behind a USB adapter
+}
+
+// USB describes the USB device a disk is attached through.
+type USB struct {
+	Vendor, Product, Serial string
+	VendorID, ProductID     uint16
+	Speed                   int // IOKit "Device Speed" code
+}
+
+var idRe = regexp.MustCompile(`^disk\d+(s\d+)*$`)
+
+// NormalizeID accepts "disk4", "/dev/disk4", "/dev/rdisk4s1" … and returns
+// the identifier without /dev/ and without the raw-device "r".
+func NormalizeID(s string) (string, error) {
+	s = strings.TrimPrefix(s, "/dev/")
+	if strings.HasPrefix(s, "rdisk") {
+		s = s[1:]
+	}
+	if !idRe.MatchString(s) {
+		return "", fmt.Errorf("%q is not a valid disk identifier (example: disk4)", s)
+	}
+	return s, nil
+}
+
+// IsID reports whether s looks like a disk identifier.
+func IsID(s string) bool {
+	_, err := NormalizeID(s)
+	return err == nil
+}
+
+// WholeDisk returns the whole-disk part of an identifier ("disk4s2" → "disk4").
+func WholeDisk(id string) string {
+	rest, ok := strings.CutPrefix(id, "disk")
+	if !ok {
+		return id
+	}
+	if i := strings.IndexByte(rest, 's'); i >= 0 {
+		return id[:len("disk")+i]
+	}
+	return id
+}
+
+// Kind is "SSD", "HDD" or "–" when unknown.
+func (d *Disk) Kind() string {
+	switch {
+	case d.SolidState == nil:
+		return "–"
+	case *d.SolidState:
+		return "SSD"
+	}
+	return "HDD"
+}
+
+// Location is "internal" or "external".
+func (d *Disk) Location() string {
+	if d.Internal {
+		return "internal"
+	}
+	return "external"
+}
+
+// SpeedString names the USB link speed.
+func (u *USB) SpeedString() string {
+	switch u.Speed {
+	case 0:
+		return "USB 1 (1.5 Mbit/s)"
+	case 1:
+		return "USB 1 (12 Mbit/s)"
+	case 2:
+		return "USB 2 (480 Mbit/s)"
+	case 3:
+		return "USB 3 (5 Gbit/s)"
+	case 4:
+		return "USB 3 (10 Gbit/s)"
+	case 5:
+		return "USB 3 (20 Gbit/s)"
+	}
+	return fmt.Sprintf("USB (speed code %d)", u.Speed)
+}
+
+// DriveSerial returns the serial number of the drive inside the enclosure as
+// far as the USB descriptor reveals it. Many bridges (e.g. Western Digital)
+// report the drive serial hex-encoded; placeholders such as "012345678966"
+// are not drive serials and yield "".
+func (u *USB) DriveSerial() string {
+	s := u.Serial
+	if dec := decodeHexSerial(s); dec != "" {
+		s = dec
+	}
+	if !LooksLikeDriveSerial(s) {
+		return ""
+	}
+	return s
+}
+
+// decodeHexSerial decodes a hex-encoded ASCII serial; "" if implausible.
+func decodeHexSerial(s string) string {
+	if len(s) < 8 || len(s)%2 != 0 {
+		return ""
+	}
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		return ""
+	}
+	for _, c := range b {
+		if !(c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c == '-' || c == ' ') {
+			return ""
+		}
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// LooksLikeDriveSerial filters out placeholder serials of USB bridges
+// (all digits such as 012345678966, all zeros, very short strings).
+func LooksLikeDriveSerial(s string) bool {
+	if len(s) < 6 {
+		return false
+	}
+	digits, letters := 0, 0
+	for _, r := range s {
+		switch {
+		case r >= '0' && r <= '9':
+			digits++
+		case r >= 'A' && r <= 'Z', r >= 'a' && r <= 'z':
+			letters++
+		}
+	}
+	return letters > 0 && digits > 0
+}

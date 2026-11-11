@@ -1,0 +1,14 @@
+━━ disk12 · Elements 25A3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Health                  ● UNKNOWN
+  Model                   Elements 25A3
+  USB device              Western Digital Elements 25A3  [1058:25a3]
+  Serial number           TESTSERIAL01  (USB ID 5445535453455249414C3031)
+  Capacity                12.0 TB  (12,000,105,070,592 bytes)
+  Type                    unknown
+  Interface               USB 3 (5 Gbit/s) · external
+
+  SMART                   SMART data not available
+                          macOS does not pass SMART commands through to USB drives.
+                          Read SMART over USB: sudo smartdisk usb disk12  (briefly ejects the drive)
+                          Check the surface:  sudo smartdisk test disk12
+

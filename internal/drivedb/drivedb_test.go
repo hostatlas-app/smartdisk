@@ -21,7 +21,7 @@ func testDB(t *testing.T) *DB {
 func TestParseFixture(t *testing.T) {
 	src, _ := os.ReadFile("testdata/drivedb.h")
 	entries := Parse(string(src))
-	if len(entries) != 8 {
+	if len(entries) != 10 {
 		t.Fatalf("got %d entries", len(entries))
 	}
 	def := entries[1]
@@ -141,4 +141,33 @@ func FuzzRawValue(f *testing.F) {
 		copy(raw[:], b)
 		RawValue(raw, format)
 	})
+}
+
+func TestLookupUSB(t *testing.T) {
+	db := testDB(t)
+	for _, c := range []struct {
+		vid, pid uint16
+		name     string
+		nvme     bool
+		ok       bool
+	}{
+		{0x0bda, 0x9210, "Realtek RTL9210", true, true},
+		{0x04e8, 0x61fb, "Samsung Portable SSD T7, ASMedia ASM2362", true, true},
+		{0x1058, 0x25a3, "Western Digital", false, true}, // WD Elements: SAT
+		{0x152d, 0x0567, "", false, false},               // JMicron JMS567 is a SATA bridge, unknown here
+		{0x1234, 0x5678, "", false, false},
+	} {
+		b, ok := db.LookupUSB(c.vid, c.pid)
+		if ok != c.ok || b.Name != c.name || b.NVMe() != c.nvme {
+			t.Errorf("%04x:%04x → %+v %v", c.vid, c.pid, b, ok)
+		}
+	}
+	// Without drivedb.h the fallback list still recognises NVMe bridges.
+	empty := New("")
+	if b, ok := empty.LookupUSB(0x0bda, 0x9210); !ok || !b.NVMe() || b.Name != "Realtek RTL9210" {
+		t.Errorf("fallback: %+v %v", b, ok)
+	}
+	if _, ok := empty.LookupUSB(0x152d, 0x0567); ok {
+		t.Error("JMS567 (SATA) must not be in the NVMe fallback list")
+	}
 }
