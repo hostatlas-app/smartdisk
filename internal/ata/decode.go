@@ -60,9 +60,11 @@ func Decode(s Sectors, db *drivedb.DB) (*smart.Data, error) {
 		LogicalBlockSize: id.LogicalSize,
 		RotationRate:     id.Rotation,
 		FormFactor:       smart.Named{Name: id.FormFactor},
+		AtaVersion:       smart.Text{String: id.Standard},
+		Features:         id.Features,
 	}
 	if id.SataMax != "" {
-		d.SataVersion.String = "SATA"
+		d.SataVersion.String = id.SataVersion
 		d.InterfaceSpeed = smart.InterfaceSpeed{Max: smart.Text{String: id.SataMax}, Current: smart.Text{String: id.SataCur}}
 	}
 	for name, b := range map[string][]byte{

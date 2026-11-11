@@ -148,10 +148,52 @@ type Report struct {
 	DriveID       string     `json:"drive_id,omitempty"` // HD-… (cloud drive ID)
 	CapacityBytes int64      `json:"capacity_bytes,omitempty"`
 	Source        string     `json:"source,omitempty"`
+	Drive         *Drive     `json:"drive,omitempty"` // hardware details from IDENTIFY
 	Health        Health     `json:"health"`
 	Values        Values     `json:"values"`
 	Attributes    []Attr     `json:"attributes"`
 	SelfTests     []SelfTest `json:"self_tests"`
+}
+
+// Drive is what the drive says about its hardware and features.
+type Drive struct {
+	RotationRPM      *int      `json:"rotation_rpm,omitempty"` // 0 = solid state
+	FormFactor       string    `json:"form_factor,omitempty"`  // 3.5"
+	Interface        string    `json:"interface,omitempty"`    // "SATA 3.2"
+	LinkMax          string    `json:"link_max,omitempty"`     // "6.0 Gb/s"
+	LinkCurrent      string    `json:"link_current,omitempty"`
+	Standard         string    `json:"standard,omitempty"` // "ACS-2"
+	LogicalBlockSize int       `json:"logical_block_size,omitempty"`
+	Features         []Feature `json:"features"`
+}
+
+// Feature is an optional ATA feature the drive supports; Enabled is omitted
+// when the drive does not report whether it is on.
+type Feature struct {
+	Name    string `json:"name"`
+	Enabled *bool  `json:"enabled,omitempty"`
+}
+
+// NewDrive collects the hardware details, or returns nil when there are none.
+func NewDrive(s *smart.Data) *Drive {
+	if s == nil {
+		return nil
+	}
+	d := &Drive{
+		RotationRPM: s.RotationRate, FormFactor: s.FormFactor.Name, Interface: s.SataVersion.String,
+		LinkMax: s.InterfaceSpeed.Max.String, LinkCurrent: s.InterfaceSpeed.Current.String,
+		Standard: s.AtaVersion.String, LogicalBlockSize: s.LogicalBlockSize, Features: []Feature{},
+	}
+	if d.Interface == "" && s.Device.Protocol == "NVMe" {
+		d.Interface = "NVMe"
+	}
+	for _, f := range s.Features {
+		d.Features = append(d.Features, Feature{Name: f.Name, Enabled: f.Enabled})
+	}
+	if d.RotationRPM == nil && d.FormFactor == "" && d.Interface == "" && d.Standard == "" && len(d.Features) == 0 {
+		return nil
+	}
+	return d
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -184,6 +226,7 @@ func NewReport(d *disk.Disk, s *smart.Data, readErr error, usbNote string) Repor
 		r.CapacityBytes = s.NvmeTotalCapacity
 	}
 	r.Values = values(s)
+	r.Drive = NewDrive(s)
 	for _, a := range s.AtaSmartAttributes.Table {
 		_, critical := health.CriticalAttrs[a.ID]
 		r.Attributes = append(r.Attributes, Attr{

@@ -25,6 +25,39 @@
   "drive_id": "HD-D53JH-0HPX3",
   "capacity_bytes": 12000138625024,
   "source": "USB (ATA PASS-THROUGH)",
+  "drive": {
+    "rotation_rpm": 7200,
+    "form_factor": "3.5\"",
+    "interface": "SATA 3.2",
+    "link_max": "6.0 Gb/s",
+    "link_current": "6.0 Gb/s",
+    "standard": "ACS-2",
+    "logical_block_size": 512,
+    "features": [
+      {
+        "name": "S.M.A.R.T.",
+        "enabled": true
+      },
+      {
+        "name": "48-bit LBA"
+      },
+      {
+        "name": "APM",
+        "enabled": false
+      },
+      {
+        "name": "NCQ"
+      },
+      {
+        "name": "Write cache",
+        "enabled": true
+      },
+      {
+        "name": "Read look-ahead",
+        "enabled": true
+      }
+    ]
+  },
   "health": {
     "level": "GOOD",
     "reasons": [],

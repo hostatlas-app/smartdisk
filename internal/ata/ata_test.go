@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/hostatlas-app/smartdisk/internal/drivedb"
+	"github.com/hostatlas-app/smartdisk/internal/smart"
 )
 
 // ---- helpers building synthetic sectors -------------------------------------------
@@ -94,6 +95,81 @@ func TestParseIdentify(t *testing.T) {
 	if id.Rotation == nil || *id.Rotation != 5400 || id.SataMax != "6.0 Gb/s" || id.SataCur != "6.0 Gb/s" ||
 		id.FormFactor != `3.5"` || !id.SmartSupported || !id.SmartEnabled {
 		t.Errorf("details: %+v", id)
+	}
+}
+
+// featureList writes features as "Name" or "Name=on|off".
+func featureList(fs []smart.Feature) string {
+	var out []string
+	for _, f := range fs {
+		switch {
+		case f.Enabled == nil:
+			out = append(out, f.Name)
+		case *f.Enabled:
+			out = append(out, f.Name+"=on")
+		default:
+			out = append(out, f.Name+"=off")
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+func TestIdentifyFeatures(t *testing.T) {
+	b := identify("SSD", "S1", 1)
+	w := func(n int, v uint16) { binary.LittleEndian.PutUint16(b[n*2:], v) }
+	w(80, 1<<12|1<<11|1<<10|1<<6) // claims up to ACS-5
+	w(222, 0x1000|1<<10|1<<8)     // serial, SATA 3.5
+	w(82, 1|1<<5|1<<6)
+	w(83, 0x4000|1<<10|1<<9|1<<3)
+	w(85, 1|1<<5)      // SMART and write cache on, look-ahead off
+	w(86, 1<<9)        // AAM on, APM off
+	w(87, 0x4000)      // words 85–87 valid
+	w(76, 0b1110|1<<8) // NCQ
+	w(78, 1<<8)        // DevSleep supported …
+	w(79, 1<<8)        // … and on
+	w(169, 1)          // TRIM
+	fixChecksum(b)
+	id, err := ParseIdentify(b)
+	if err != nil || id.Standard != "ACS-5" || id.SataVersion != "SATA 3.5" {
+		t.Fatalf("standards: %q %q %v", id.Standard, id.SataVersion, err)
+	}
+	want := "S.M.A.R.T.=on 48-bit LBA APM=off AAM=on NCQ TRIM DevSleep=on Write cache=on Read look-ahead=off"
+	if got := featureList(id.Features); got != want {
+		t.Errorf("features:\n got %s\nwant %s", got, want)
+	}
+
+	// Words 85–87 without their signature: supported, state unknown.
+	w(87, 0)
+	w(169, 0xFFFF) // TRIM word not implemented
+	w(80, 0xFFFF)  // no standard reported
+	w(222, 0)      // no transport version: just "SATA"
+	fixChecksum(b)
+	id, _ = ParseIdentify(b)
+	if got := featureList(id.Features); got != "S.M.A.R.T. 48-bit LBA APM AAM NCQ DevSleep=on Write cache Read look-ahead" {
+		t.Errorf("unknown states: %s", got)
+	}
+	if id.Standard != "" || id.SataVersion != "SATA" {
+		t.Errorf("unreported standards: %q %q", id.Standard, id.SataVersion)
+	}
+
+	// Words 82–83 invalid and no SATA capabilities: nothing is claimed.
+	w(83, 0)
+	w(76, 0xFFFF)
+	w(80, 1<<2) // only ATA-2: not named
+	fixChecksum(b)
+	if id, _ = ParseIdentify(b); len(id.Features) != 0 || id.Standard != "" {
+		t.Errorf("invalid words: %+v %q", id.Features, id.Standard)
+	}
+}
+
+func TestSataVersion(t *testing.T) {
+	for w, want := range map[uint16]string{
+		0: "SATA", 0xFFFF: "SATA", 0x0020: "SATA", // parallel transport
+		0x1000: "SATA", 0x1001: "ATA8-AST", 0x1020: "SATA 3.0", 0x1100: "SATA 3.3",
+	} {
+		if got := sataVersion(w); got != want {
+			t.Errorf("sataVersion(%#04x) = %q, want %q", w, got, want)
+		}
 	}
 }
 
@@ -316,6 +392,12 @@ func TestDecodeRealWDElements(t *testing.T) {
 	}
 	if d.PowerOnTime.Hours != 4505 || *d.PowerCycleCount != 919 || d.Temperature.Current != 37 {
 		t.Errorf("hours/cycles/temp: %d %d %d", d.PowerOnTime.Hours, *d.PowerCycleCount, d.Temperature.Current)
+	}
+	if d.AtaVersion.String != "ACS-2" || d.SataVersion.String != "SATA 3.2" {
+		t.Errorf("standards: %q %q", d.AtaVersion.String, d.SataVersion.String)
+	}
+	if got := featureList(d.Features); got != "S.M.A.R.T.=on 48-bit LBA APM=off NCQ Write cache=on Read look-ahead=on" {
+		t.Errorf("features: %s", got)
 	}
 	if !d.SmartStatus.Passed || len(d.AtaSmartAttributes.Table) != 18 {
 		t.Errorf("status/attributes: %v %d", d.SmartStatus, len(d.AtaSmartAttributes.Table))

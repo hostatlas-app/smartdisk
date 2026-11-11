@@ -188,3 +188,21 @@ func TestDiskKinds(t *testing.T) {
 		t.Errorf("%+v", d)
 	}
 }
+
+func TestNewDrive(t *testing.T) {
+	if NewDrive(nil) != nil || NewDrive(&smart.Data{LogicalBlockSize: 512}) != nil {
+		t.Error("a drive without hardware details must be omitted")
+	}
+	off := false
+	d := NewDrive(&smart.Data{Features: []smart.Feature{{Name: "TRIM"}, {Name: "APM", Enabled: &off}}})
+	if d == nil || len(d.Features) != 2 || d.Features[0].Enabled != nil || *d.Features[1].Enabled {
+		t.Errorf("features: %+v", d)
+	}
+	if d := NewDrive(&smart.Data{Device: smart.DeviceInfo{Protocol: "NVMe"}}); d == nil || d.Interface != "NVMe" {
+		t.Errorf("NVMe: %+v", d)
+	}
+	zero := 0
+	if d := NewDrive(&smart.Data{RotationRate: &zero}); d == nil || *d.RotationRPM != 0 || d.Features == nil {
+		t.Errorf("SSD: %+v", d)
+	}
+}
