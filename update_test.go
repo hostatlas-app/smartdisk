@@ -136,3 +136,88 @@ func TestReplaceExecutable(t *testing.T) {
 		t.Errorf("temporary files left behind: %v", left)
 	}
 }
+
+func TestCheckAssetURL(t *testing.T) {
+	base := "https://releases.smartdisk.io"
+	ok := []string{
+		"https://releases.smartdisk.io/v0.5.0/checksums.txt",
+		"https://releases.smartdisk.io/v0.5.0/smartdisk-darwin-arm64",
+	}
+	for _, u := range ok {
+		if err := checkAssetURL(base, "v0.5.0", u); err != nil {
+			t.Errorf("%s rejected: %v", u, err)
+		}
+	}
+	bad := []string{
+		"https://evil.example/v0.5.0/checksums.txt",                       // foreign host
+		"http://releases.smartdisk.io/v0.5.0/checksums.txt",               // downgrade to HTTP
+		"https://releases.smartdisk.io/v0.4.0/checksums.txt",              // other version folder
+		"https://releases.smartdisk.io/latest/checksums.txt",              // moving target
+		"https://releases.smartdisk.io/v0.5.0/../v0.4.0/checksums.txt",    // traversal
+		"https://releases.smartdisk.io/v0.5.0/sub/checksums.txt",          // nested path
+		"https://releases.smartdisk.io.evil.example/v0.5.0/checksums.txt", // look-alike host
+		"https://releases.smartdisk.io/v0.5.0/checksums.txt?x=1",          // query
+	}
+	for _, u := range bad {
+		if err := checkAssetURL(base, "v0.5.0", u); err == nil {
+			t.Errorf("%s accepted", u)
+		}
+	}
+	if _, err := checkOrigin("http://releases.smartdisk.io"); err == nil {
+		t.Error("plain HTTP base URL accepted")
+	}
+	if _, err := checkOrigin("http://127.0.0.1:8899"); err != nil {
+		t.Errorf("loopback HTTP for tests rejected: %v", err)
+	}
+}
+
+func TestManifestOriginAndRedirects(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	pubB64 := base64.StdEncoding.EncodeToString(pub)
+	srv, _ := newFakeRelease(t, priv, []byte("bin"))
+	m, err := fetchManifest(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// version.json pointing the checksums to another server.
+	evil := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("x")) }))
+	defer evil.Close()
+	m2 := *m
+	m2.Checksums = evil.URL + "/v9.9.9/checksums.txt"
+	if _, err := downloadVerified(&m2, pubB64); err == nil || !strings.Contains(err.Error(), "not on") {
+		t.Errorf("foreign checksums URL accepted: %v", err)
+	}
+
+	// A redirect from the release server to another host is refused.
+	redir := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, evil.URL+r.URL.Path, http.StatusFound)
+	}))
+	defer redir.Close()
+	if _, err := httpGet(redir.URL+"/version.json", 1024); err == nil || !strings.Contains(err.Error(), "refusing redirect") {
+		t.Errorf("cross-host redirect followed: %v", err)
+	}
+
+	// A manifest with a malformed version is rejected.
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"name":"smartdisk","version":"../v0.4.0","platforms":{}}`))
+	}))
+	defer bad.Close()
+	if _, err := fetchManifest(bad.URL); err == nil {
+		t.Error("manifest with invalid version accepted")
+	}
+}
+
+// An old, genuinely signed release must not be accepted as a newer one.
+func TestCheckBinaryVersion(t *testing.T) {
+	script := func(out string) []byte { return []byte("#!/bin/sh\necho '" + out + "'\n") }
+	if err := checkBinaryVersion(script("smartdisk v0.5.0 (abc1234, 2026-11-11)"), "v0.5.0"); err != nil {
+		t.Errorf("matching version rejected: %v", err)
+	}
+	if err := checkBinaryVersion(script("smartdisk v0.4.0 (def5678, 2026-11-10)"), "v0.5.0"); err == nil {
+		t.Error("rollback to an older binary accepted")
+	}
+	if err := checkBinaryVersion(script("something else"), "v0.5.0"); err == nil {
+		t.Error("foreign binary accepted")
+	}
+}

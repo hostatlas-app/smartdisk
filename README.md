@@ -42,9 +42,16 @@ Update to the latest release at any time:
 smartdisk update            # or: smartdisk update -check
 ```
 
-`smartdisk update` downloads the new binary and only installs it when both the SHA-256 checksum
-and the Ed25519 signature of `checksums.txt` verify against the public key compiled into
-smartdisk – a tampered release bucket cannot push a manipulated binary. In a terminal, smartdisk
+`smartdisk update` only installs a new binary when every check passes:
+
+- **Origin:** all downloads come over HTTPS from the same server as `version.json`
+  (releases.smartdisk.io) and from the folder of the announced version; redirects to other
+  hosts are refused.
+- **Signature:** `checksums.txt` must carry a valid Ed25519 signature for the public key compiled
+  into smartdisk – a tampered release bucket cannot push a manipulated binary.
+- **Checksum:** the binary's SHA-256 must match `checksums.txt`.
+- **Version:** the new binary is run once with `--version` and must report the announced version,
+  so an older (genuinely signed) release cannot be passed off as a newer one. In a terminal, smartdisk
 checks at most once a day whether a newer version exists and prints a one-line hint
 (`SMARTDISK_NO_UPDATE_CHECK=1` turns this off).
 

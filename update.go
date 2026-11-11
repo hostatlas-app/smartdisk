@@ -11,6 +11,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	_ "embed"
@@ -21,7 +22,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,9 +54,71 @@ type releaseManifest struct {
 	Platforms  map[string]string `json:"platforms"`
 	Checksums  string            `json:"checksums"`
 	Signature  string            `json:"signature"`
+	base       string            // URL version.json was loaded from (origin of all downloads)
 }
 
-var updateClient = &http.Client{Timeout: 60 * time.Second}
+// updateClient follows redirects only within the same scheme and host, so a
+// download can never be bounced to a foreign server.
+var updateClient = &http.Client{
+	Timeout: 60 * time.Second,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return errors.New("too many redirects")
+		}
+		if req.URL.Scheme != via[0].URL.Scheme || req.URL.Host != via[0].URL.Host {
+			return fmt.Errorf("refusing redirect to %s://%s", req.URL.Scheme, req.URL.Host)
+		}
+		return nil
+	},
+}
+
+// isLoopback allows plain HTTP for local tests (127.0.0.1, ::1, localhost) only.
+func isLoopback(host string) bool {
+	h, _, err := net.SplitHostPort(host)
+	if err != nil {
+		h = host
+	}
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
+}
+
+// checkOrigin makes sure the release base URL is HTTPS (or loopback for tests).
+func checkOrigin(base string) (*url.URL, error) {
+	b, err := url.Parse(base)
+	if err != nil || b.Host == "" {
+		return nil, fmt.Errorf("invalid release URL %q", base)
+	}
+	if b.Scheme != "https" && !(b.Scheme == "http" && isLoopback(b.Host)) {
+		return nil, fmt.Errorf("release URL must use HTTPS: %s", base)
+	}
+	return b, nil
+}
+
+// checkAssetURL verifies that a download URL from version.json points to the
+// same server as version.json itself and into the folder of that version:
+// <base>/<version>/<file>.
+func checkAssetURL(base, ver, raw string) error {
+	b, err := checkOrigin(base)
+	if err != nil {
+		return err
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("invalid download URL %q", raw)
+	}
+	if u.Scheme != b.Scheme || u.Host != b.Host {
+		return fmt.Errorf("download URL %s is not on %s://%s – refusing to update", raw, b.Scheme, b.Host)
+	}
+	dir := strings.TrimRight(b.Path, "/") + "/" + ver + "/"
+	file := strings.TrimPrefix(u.Path, dir)
+	if !strings.HasPrefix(u.Path, dir) || file == "" || strings.ContainsAny(file, "/\\") || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("download URL %s is outside %s – refusing to update", raw, dir)
+	}
+	return nil
+}
 
 func httpGet(url string, limit int64) ([]byte, error) {
 	req, err := http.NewRequest("GET", url, nil)
@@ -80,6 +145,9 @@ func httpGet(url string, limit int64) ([]byte, error) {
 }
 
 func fetchManifest(base string) (*releaseManifest, error) {
+	if _, err := checkOrigin(base); err != nil {
+		return nil, err
+	}
 	b, err := httpGet(base+"/version.json", 64<<10)
 	if err != nil {
 		return nil, err
@@ -91,6 +159,10 @@ func fetchManifest(base string) (*releaseManifest, error) {
 	if m.Name != "smartdisk" || m.Version == "" {
 		return nil, errors.New("version.json does not describe a smartdisk release")
 	}
+	if _, _, ok := semver(m.Version); !ok || !strings.HasPrefix(m.Version, "v") {
+		return nil, fmt.Errorf("version.json has an invalid version %q", m.Version)
+	}
+	m.base = base
 	return &m, nil
 }
 
@@ -171,6 +243,11 @@ func downloadVerified(m *releaseManifest, pub string) ([]byte, error) {
 	if url == "" {
 		return nil, fmt.Errorf("release %s has no binary for %s", m.Version, platform)
 	}
+	for _, u := range []string{url, m.Checksums, m.Signature} {
+		if err := checkAssetURL(m.base, m.Version, u); err != nil {
+			return nil, err
+		}
+	}
 	name := url[strings.LastIndexByte(url, '/')+1:]
 	checksums, err := httpGet(m.Checksums, 64<<10)
 	if err != nil {
@@ -196,6 +273,38 @@ func downloadVerified(m *releaseManifest, pub string) ([]byte, error) {
 		return nil, fmt.Errorf("checksum mismatch for %s – refusing to update", name)
 	}
 	return bin, nil
+}
+
+// checkBinaryVersion runs the verified binary once (--version) and makes sure
+// it really is the announced release. The signature only covers
+// checksums.txt, not the version number in version.json – without this check
+// an old, genuinely signed release could be passed off as a new one.
+func checkBinaryVersion(bin []byte, want string) error {
+	f, err := os.CreateTemp("", "smartdisk-verify-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	_, werr := f.Write(bin)
+	if cerr := f.Close(); werr != nil || cerr != nil {
+		return errors.Join(werr, cerr)
+	}
+	if err := os.Chmod(tmp, 0o755); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, tmp, "--version").Output()
+	if err != nil {
+		return fmt.Errorf("the downloaded binary does not run: %w", err)
+	}
+	f2 := strings.Fields(strings.SplitN(string(out), "\n", 2)[0])
+	if len(f2) < 2 || f2[0] != "smartdisk" || f2[1] != want {
+		return fmt.Errorf("the downloaded binary reports %q instead of smartdisk %s – refusing to update",
+			strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0]), want)
+	}
+	return nil
 }
 
 // replaceExecutable atomically swaps target for the new binary. When the
@@ -289,7 +398,11 @@ func cmdUpdate(args []string) int {
 		fmt.Fprintln(os.Stderr, col(cRed, "Error: "+err.Error()))
 		return 1
 	}
-	fmt.Println(col(cDim, "  signature and checksum verified"))
+	if err := checkBinaryVersion(bin, m.Version); err != nil {
+		fmt.Fprintln(os.Stderr, col(cRed, "Error: "+err.Error()))
+		return 1
+	}
+	fmt.Println(col(cDim, "  origin, signature, checksum and version verified"))
 	if err := replaceExecutable(target, bin); err != nil {
 		fmt.Fprintln(os.Stderr, col(cRed, "Error replacing "+target+": "+err.Error()))
 		return 1
