@@ -820,3 +820,15 @@ func TestUploadDuplicate(t *testing.T) {
 	h.cloud.duplicate = true
 	h.expect(t, h.run("upload", "disk0"), 0, []string{"already stored (identical data)"}, nil)
 }
+
+func TestReadTestSectionLinesAppearLive(t *testing.T) {
+	h := newHarness(t).root()
+	h.app.StderrTTY = true
+	rawSSD(h, 2*1024*MiB+8*MiB)
+	h.expect(t, h.run("test", "disk0", "-samples", "2", "-chunk", "1", "-seq", "1"), 0, nil, nil)
+	out := h.out()
+	start, end, samples := strings.Index(out, "Sequential, start"), strings.Index(out, "Sequential, end"), strings.Index(out, "2 samples × 1 MiB")
+	if start < 0 || end < start || samples < end || strings.Count(out, "Sequential, start") != 1 {
+		t.Errorf("section lines missing or out of order:\n%s", out)
+	}
+}

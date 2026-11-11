@@ -96,6 +96,11 @@ func (a *App) cmdTest(ctx context.Context, args []string) int {
 	res, err := readtest.Run(ctx, f, cfg, a.Now, func(e readtest.Event) {
 		switch e.Phase {
 		case readtest.PhaseSequential:
+			if e.Done == e.Total { // section finished: its result line, right away
+				pr.clear()
+				a.printf("  %s %s\n", term.Pad(e.Label, 26), term.MBps(e.Rate))
+				return
+			}
 			pr.show(false, "  %s: %3.0f %%  %s", e.Label, float64(e.Done)*100/float64(e.Total), term.MBps(e.Rate))
 		case readtest.PhaseSamples:
 			pr.show(true, "  Samples: %d/%d  (position %3.0f %%)  errors: %d", e.Sample, e.Samples, e.Position, e.Errors)
@@ -125,9 +130,6 @@ func (a *App) cmdTest(ctx context.Context, args []string) int {
 
 func (a *App) printReadTest(p report.Printer, res *readtest.Result) {
 	cfg := res.Config
-	for _, s := range res.Sections {
-		a.printf("  %s %s\n", term.Pad(s.Label, 26), term.MBps(s.Rate))
-	}
 	mean, lo, hi := res.SampleStats()
 	switch {
 	case len(res.Rates) == 0:
