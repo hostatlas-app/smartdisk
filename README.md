@@ -164,6 +164,23 @@ Options for `pdf`: `-o file.pdf` (default `smartdisk-report-<host>-<date>.pdf` i
 Without a disk argument, smartdisk shows an interactive list. If the output is redirected
 (pipe, script), `smartdisk` prints the report for all disks instead.
 
+### Machine-readable output (`--json`)
+
+`list`, `info`, `usb`, `test` and `selftest` accept `--json` – the interface the macOS app uses,
+and handy for scripts. JSON mode never prompts (no picker, no upload question) and keeps the
+exit codes (3 = BAD, 4 = CAUTION, 130 = interrupted).
+
+```bash
+smartdisk list --json                       # {"schema":1,"disks":[…]}
+smartdisk info --json disk0                 # {"schema":1,"reports":[…]}
+sudo smartdisk usb --json disk4             # one event per line: step …, result
+sudo smartdisk test --json disk4 -full      # progress … (≤ 4 per second), result
+```
+
+Long-running commands write newline-delimited events (`step`, `progress`, then `result` or
+`error`). The format is versioned (`"schema": 1`); fields are only ever added. The types are
+documented in [`internal/api`](internal/api/api.go).
+
 ## HostAtlas SmartDisk Cloud
 
 Reports can be stored in the HostAtlas SmartDisk Cloud – an **open database** at

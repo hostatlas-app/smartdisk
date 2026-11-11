@@ -212,7 +212,7 @@ Cloud endpoint: SMARTDISK_CLOUD_URL (default: the HostAtlas SmartDisk Cloud).
 // Main runs a command and then the daily update hint.
 func (a *App) Main(ctx context.Context, args []string) int {
 	code := a.Dispatch(ctx, args)
-	if len(args) == 0 || !isOneOf(args[0], "update", "--version", "-v", "version") {
+	if len(args) == 0 || (!isOneOf(args[0], "update", "--version", "-v", "version") && !hasJSONFlag(args[1:])) {
 		a.updateHint(ctx)
 	}
 	return code
@@ -234,6 +234,11 @@ func (a *App) Dispatch(ctx context.Context, args []string) int {
 		return a.cmdInfo(ctx, nil)
 	}
 	rest := args[1:]
+	if hasJSONFlag(rest) {
+		if code, ok := a.dispatchJSON(ctx, args[0], rest); ok {
+			return code
+		}
+	}
 	switch args[0] {
 	case "list", "ls":
 		return a.cmdList(ctx)
