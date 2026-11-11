@@ -49,7 +49,7 @@ func (a *App) cmdPDF(ctx context.Context, args []string) int {
 		*withUSB = false
 	}
 
-	// The report is rendered with colours into a buffer and converted by the
+	// The report is rendered with colors into a buffer and converted by the
 	// PDF writer.
 	var buf bytes.Buffer
 	p := report.Printer{W: &buf, Style: term.Style{Color: true}}
@@ -95,7 +95,7 @@ func (a *App) cmdPDF(ctx context.Context, args []string) int {
 		Footer: "smartdisk " + a.Version + " · " + Copyright,
 		Author: "HostAtlas Technologies LLC", Creator: "smartdisk " + a.Version, Created: a.Now(),
 	}
-	if err := os.WriteFile(path, pdf.Render(doc), 0o644); err != nil {
+	if err := os.WriteFile(path, pdf.Render(doc), 0o644); err != nil { //nolint:gosec // G306: a report meant to be shared
 		a.errorln("Error writing PDF:", err)
 		return 1
 	}

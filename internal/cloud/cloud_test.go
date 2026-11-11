@@ -231,7 +231,7 @@ func TestLookups(t *testing.T) {
 		case strings.HasPrefix(r.URL.Path, "/v1/drives"):
 			io.WriteString(w, `{"drive_id":"HD-X","model":"M","serial":"S","count":1,"reports":[{"id":"HA-1","health":"GOOD","read_test":"GOOD"}]}`)
 		default:
-			w.WriteHeader(404)
+			w.WriteHeader(http.StatusNotFound)
 			io.WriteString(w, `{"error":"report not found"}`)
 		}
 	})

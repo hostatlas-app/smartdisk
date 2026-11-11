@@ -55,7 +55,7 @@ func TestParse(t *testing.T) {
 	good := map[string]Version{
 		"v1.2.3":       {1, 2, 3, ""},
 		"1.2.3":        {1, 2, 3, ""},
-		" v0.0.0 ":     {0, 0, 0, ""},
+		" v0.0.0 ":     {0, 0, 0, ""}, //nolint:gocritic // mapKey: the spaces are the test (input is trimmed)
 		"v1.2.3-rc.1":  {1, 2, 3, "rc.1"},
 		"v10.20.30-a1": {10, 20, 30, "a1"},
 	}
@@ -483,7 +483,7 @@ func TestCheckVersion(t *testing.T) {
 		seen = path
 		st, err := os.Stat(path)
 		if err != nil || st.Mode().Perm()&0o100 == 0 {
-			return "", fmt.Errorf("not executable: %v", err)
+			return "", fmt.Errorf("not executable: %w", err)
 		}
 		return "smartdisk v1.2.3", nil
 	}
@@ -623,7 +623,7 @@ func TestHint(t *testing.T) {
 		up := f.updater()
 		path := filepath.Join(t.TempDir(), "s")
 		SaveState(path, State{CheckedAt: now.Add(-48 * time.Hour), Latest: "v0.5.0"})
-		f.extra["/version.json"] = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(500) }
+		f.extra["/version.json"] = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) }
 		if got := up.Hint(ctx, "v0.4.1", path, now, 24*time.Hour); got != "v0.5.0" {
 			t.Errorf("hint %q", got)
 		}

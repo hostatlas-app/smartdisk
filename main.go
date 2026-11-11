@@ -58,11 +58,13 @@ func newApp() *cli.App {
 		Update:          update.New(os.Getenv("SMARTDISK_BASE_URL"), ua, runtime.GOOS+"/"+runtime.GOARCH),
 		UpdateStatePath: update.StatePath(),
 		Run: func(name string, args ...string) error {
-			cmd := exec.Command(name, args...)
+			cmd := exec.CommandContext(context.Background(), name, args...) // attached to the terminal; Ctrl-C reaches it directly
 			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 			return cmd.Run()
 		},
-		Output:  func(name string, args ...string) ([]byte, error) { return exec.Command(name, args...).Output() },
+		Output: func(name string, args ...string) ([]byte, error) {
+			return exec.CommandContext(context.Background(), name, args...).Output()
+		},
 		Version: version, Commit: commit, Date: date,
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 	}

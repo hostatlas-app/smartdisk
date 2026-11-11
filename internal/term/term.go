@@ -1,6 +1,6 @@
 // Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
-// Package term formats terminal output: ANSI colours, alignment that ignores
+// Package term formats terminal output: ANSI colors, alignment that ignores
 // escape sequences, and human-readable numbers, sizes and durations.
 package term
 
@@ -25,13 +25,13 @@ const (
 	Cyan   = "\033[36m"
 )
 
-// Style decides whether text is coloured. The zero value prints plain text.
+// Style decides whether text is colored. The zero value prints plain text.
 type Style struct {
 	Color bool
 }
 
 // Paint wraps text in an ANSI code (several codes may be concatenated) when
-// colour is enabled.
+// color is enabled.
 func (s Style) Paint(code, text string) string {
 	if !s.Color || code == "" {
 		return text
@@ -48,8 +48,8 @@ func IsTerminal(f *os.File) bool {
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
-// Detect returns the style for output to f, honouring NO_COLOR
-// (https://no-color.org): colour only on a terminal and when NO_COLOR is unset.
+// Detect returns the style for output to f, honoring NO_COLOR
+// (https://no-color.org): color only on a terminal and when NO_COLOR is unset.
 func Detect(f *os.File, getenv func(string) string) Style {
 	return Style{Color: getenv("NO_COLOR") == "" && IsTerminal(f)}
 }
@@ -81,7 +81,7 @@ func PadLeft(s string, w int) string {
 // Thousands formats an integer with comma thousands separators.
 func Thousands(n int64) string {
 	neg := n < 0
-	u := uint64(n)
+	u := uint64(n) //nolint:gosec // G115: two's-complement magnitude, also correct for MinInt64
 	if neg {
 		u = -u // two's complement: correct even for math.MinInt64
 	}

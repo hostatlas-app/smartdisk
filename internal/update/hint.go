@@ -40,8 +40,8 @@ func SaveState(path string, s State) {
 		return
 	}
 	b, _ := json.Marshal(s)
-	if os.MkdirAll(filepath.Dir(path), 0o755) == nil {
-		_ = os.WriteFile(path, b, 0o644)
+	if os.MkdirAll(filepath.Dir(path), 0o700) == nil {
+		_ = os.WriteFile(path, b, 0o600)
 	}
 }
 

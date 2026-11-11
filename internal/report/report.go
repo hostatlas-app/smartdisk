@@ -1,7 +1,7 @@
 // Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
 // Package report renders disk lists and health reports for the terminal (and,
-// via ANSI-coloured text, for the PDF export).
+// via ANSI-colored text, for the PDF export).
 package report
 
 import (
@@ -28,7 +28,7 @@ type Printer struct {
 	Style term.Style
 }
 
-// Paint colours text according to the printer's style.
+// Paint colors text according to the printer's style.
 func (p Printer) Paint(code, s string) string { return p.Style.Paint(code, s) }
 
 // Header prints a section title: "━━ title ━━━━…".
@@ -54,7 +54,7 @@ func (p Printer) Continue(text string) {
 // Blank prints an empty line.
 func (p Printer) Blank() { fmt.Fprintln(p.W) }
 
-// LevelCode is the colour of a health level.
+// LevelCode is the color of a health level.
 func LevelCode(l health.Level) string {
 	switch l {
 	case health.Good:

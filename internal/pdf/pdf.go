@@ -1,9 +1,9 @@
 // Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
-// Package pdf renders smartdisk's ANSI-coloured terminal report as an A4 PDF
+// Package pdf renders smartdisk's ANSI-colored terminal report as an A4 PDF
 // with a small, dependency-free writer (standard Type 1 fonts, WinAnsi).
 //
-// Section headers ("━━ title ━━━") become headings, colours and bold text are
+// Section headers ("━━ title ━━━") become headings, colors and bold text are
 // kept, long lines are wrapped and every page gets a footer with page numbers.
 package pdf
 
@@ -25,7 +25,7 @@ type Document struct {
 	Author  string    // PDF metadata
 	Creator string    // PDF metadata, e.g. "smartdisk v0.5.0"
 	Created time.Time // PDF metadata
-	Body    string    // ANSI-coloured report text
+	Body    string    // ANSI-colored report text
 }
 
 type rgb struct{ r, g, b float64 }
@@ -61,7 +61,7 @@ func (l line) plain() string {
 
 var sgrRe = regexp.MustCompile("\033\\[([0-9;]*)m")
 
-// parseANSI converts coloured text into styled lines. Styles may span line
+// parseANSI converts colored text into styled lines. Styles may span line
 // breaks (e.g. a dimmed multi-line hint), so state is carried across lines.
 func parseANSI(s string) []line {
 	var lines []line
@@ -131,8 +131,8 @@ const (
 // symbols without a glyph get a close substitute, anything else "?".
 func winAnsi(r rune) byte {
 	switch {
-	case r < 0x80, r >= 0xA0 && r <= 0xFF:
-		return byte(r)
+	case r >= 0 && r < 0x80, r >= 0xA0 && r <= 0xFF:
+		return byte(r) //nolint:gosec // G115: r is in 0..0xFF here
 	}
 	switch r {
 	case '–':

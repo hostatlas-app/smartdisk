@@ -79,7 +79,7 @@ func (s Smartctl) Read(ctx context.Context, id string) (*smart.Data, error) {
 	}
 	out, err := s.Run(ctx, s.Path, "--json", "-x", id)
 	if len(out) == 0 {
-		return nil, fmt.Errorf("smartctl produced no output: %v", err)
+		return nil, fmt.Errorf("smartctl produced no output: %w", err)
 	}
 	return ParseSmartctl(out)
 }

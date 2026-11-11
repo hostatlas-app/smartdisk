@@ -24,7 +24,7 @@ func (a *App) brewArgs(brew string, args ...string) (string, []string, error) {
 	}
 	user := a.Getenv("SUDO_USER")
 	if user == "" || user == "root" {
-		return "", nil, errors.New("Homebrew cannot run as root – please run `smartdisk install` without sudo")
+		return "", nil, errors.New("Homebrew cannot run as root – please run `smartdisk install` without sudo") //nolint:staticcheck // ST1005: starts with a proper noun
 	}
 	return "sudo", append([]string{"-u", user, "-H", brew}, args...), nil
 }
@@ -53,7 +53,7 @@ func selectPackages(pos []string) (map[string]bool, error) {
 		case "libusb":
 			wanted["libusb"] = true
 		default:
-			return nil, fmt.Errorf("Unknown package %q – available: smartmontools, libusb, all", p)
+			return nil, fmt.Errorf("Unknown package %q – available: smartmontools, libusb, all", p) //nolint:staticcheck // ST1005: printed to the user as a sentence
 		}
 	}
 	if len(wanted) == 0 {

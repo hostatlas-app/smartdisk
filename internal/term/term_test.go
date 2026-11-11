@@ -11,10 +11,10 @@ import (
 
 func TestPaint(t *testing.T) {
 	if got := (Style{}).Paint(Red, "x"); got != "x" {
-		t.Errorf("no colour: %q", got)
+		t.Errorf("no color: %q", got)
 	}
 	if got := (Style{Color: true}).Paint(Bold+Red, "x"); got != Bold+Red+"x"+Reset {
-		t.Errorf("colour: %q", got)
+		t.Errorf("color: %q", got)
 	}
 	if got := (Style{Color: true}).Paint("", "x"); got != "x" {
 		t.Errorf("empty code: %q", got)

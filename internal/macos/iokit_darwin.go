@@ -126,7 +126,7 @@ func ReadNative(bsd string) (NativeResult, error) {
 	if svc == 0 {
 		return NativeResult{}, ErrNoNativeSMART
 	}
-	defer C.IOObjectRelease(C.io_object_t(svc))
+	defer C.IOObjectRelease(svc)
 
 	switch kind {
 	case C.KIND_NVME:
@@ -187,7 +187,7 @@ func StartNativeSelfTest(bsd string, sub byte) error {
 	if svc == 0 {
 		return ErrNoNativeSMART
 	}
-	defer C.IOObjectRelease(C.io_object_t(svc))
+	defer C.IOObjectRelease(svc)
 	if kind != C.KIND_ATA {
 		return errors.New("macOS does not let programs start NVMe self-tests")
 	}

@@ -116,7 +116,7 @@ func (a *App) cmdTest(ctx context.Context, args []string) int {
 	a.printReadTest(p, res)
 
 	if rt := res.Summary(); rt != nil {
-		f.Close() // the upload may read SMART over USB, which ejects the disk
+		_ = f.Close() // the upload may read SMART over USB, which ejects the disk
 		a.offerTestUpload(ctx, d, rt)
 	}
 	switch {

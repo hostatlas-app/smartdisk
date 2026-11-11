@@ -342,7 +342,7 @@ func (h *harness) run(args ...string) int {
 	return h.app.Main(context.Background(), args)
 }
 
-// runCancelled runs with an already cancelled context (Ctrl-C).
+// runCancelled runs with an already canceled context (Ctrl-C).
 func (h *harness) runCancelled(args ...string) int {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

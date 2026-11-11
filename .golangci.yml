@@ -1,0 +1,40 @@
+# Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+version: "2"
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - unconvert
+    - unparam
+    - usestdlibvars
+  settings:
+    gosec:
+      excludes:
+        - G204 # running sudo/brew/diskutil with arguments is the purpose of those code paths
+        - G304 # reading files from paths the user or the program chose is intended
+    misspell:
+      locale: US
+  exclusions:
+    presets: [std-error-handling]
+    rules:
+      - path: _test\.go
+        linters: [gosec, noctx, unparam, errcheck]
+      # Release tools run in CI on paths given by the workflow and write
+      # public release files (0644/0755 are required for publishing).
+      - path: ^tools/
+        linters: [gosec]
+        text: "G301|G302|G306|G703"
+      # cgo expands C calls into code with repeated sub-expressions.
+      - path: _darwin\.go
+        linters: [gocritic]
+        text: dupSubExpr
+
+formatters:
+  enable: [gofmt]

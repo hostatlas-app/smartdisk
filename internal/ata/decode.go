@@ -56,7 +56,7 @@ func Decode(s Sectors, db *drivedb.DB) (*smart.Data, error) {
 		ModelName: id.Model, SerialNumber: id.Serial, FirmwareVersion: id.Firmware,
 		Raw:              map[string][]byte{},
 		Device:           smart.DeviceInfo{Protocol: "ATA"},
-		UserCapacity:     smart.Capacity{Bytes: int64(id.Sectors) * int64(id.LogicalSize)},
+		UserCapacity:     smart.Capacity{Bytes: int64(id.Sectors) * int64(id.LogicalSize)}, //nolint:gosec // G115: 48-bit LBA count × ≤ 64 KiB sectors < 2^63
 		LogicalBlockSize: id.LogicalSize,
 		RotationRate:     id.Rotation,
 		FormFactor:       smart.Named{Name: id.FormFactor},

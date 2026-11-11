@@ -41,7 +41,6 @@ type Adapter struct {
 	csw    []byte
 	inData bool
 
-	tag       uint32
 	CDBs      [][]byte
 	Tags      []uint32
 	SelfTests []byte

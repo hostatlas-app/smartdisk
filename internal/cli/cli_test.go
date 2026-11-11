@@ -91,7 +91,11 @@ func TestInfoNonInteractive(t *testing.T) {
 	if strings.Contains(h.out(), "Upload") || len(h.cloud.uploads) != 0 {
 		t.Error("non-interactive run asked about the upload")
 	}
-	golden(t, "info-usb", h.out()[strings.Index(h.out(), "━━ disk12"):])
+	_, usb, ok := strings.Cut(h.out(), "━━ disk12")
+	if !ok {
+		t.Fatal("no disk12 section")
+	}
+	golden(t, "info-usb", "━━ disk12"+usb)
 }
 
 func TestInfoAllWithoutTerminal(t *testing.T) {

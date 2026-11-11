@@ -121,7 +121,7 @@ func ms(d time.Duration) C.uint {
 	return C.uint(max(d.Milliseconds(), 1))
 }
 
-// usbContext is an initialised libusb context.
+// usbContext is an initialized libusb context.
 type usbContext struct{ ctx unsafe.Pointer }
 
 func newUSBContext() (*usbContext, error) {

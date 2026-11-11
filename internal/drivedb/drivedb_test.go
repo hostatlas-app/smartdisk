@@ -162,7 +162,7 @@ func TestLookupUSB(t *testing.T) {
 			t.Errorf("%04x:%04x → %+v %v", c.vid, c.pid, b, ok)
 		}
 	}
-	// Without drivedb.h the fallback list still recognises NVMe bridges.
+	// Without drivedb.h the fallback list still recognizes NVMe bridges.
 	empty := New("")
 	if b, ok := empty.LookupUSB(0x0bda, 0x9210); !ok || !b.NVMe() || b.Name != "Realtek RTL9210" {
 		t.Errorf("fallback: %+v %v", b, ok)

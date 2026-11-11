@@ -93,7 +93,7 @@ type Waiter struct {
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
-	// A cancelled context wins even when the timer is also ready (select
+	// A canceled context wins even when the timer is also ready (select
 	// would otherwise pick at random).
 	if err := ctx.Err(); err != nil {
 		return err
@@ -116,7 +116,7 @@ func Deadline(minutes int) time.Duration {
 }
 
 // Wait polls until the test is no longer running and returns the final SMART
-// data. When ctx is cancelled the test is aborted (ErrAborted, or the abort
+// data. When ctx is canceled the test is aborted (ErrAborted, or the abort
 // error). After Deadline(minutes) it gives up with ErrTimeout and leaves the
 // test running.
 func (w Waiter) Wait(ctx context.Context, minutes int) (*smart.Data, error) {

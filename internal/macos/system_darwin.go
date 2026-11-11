@@ -59,7 +59,7 @@ func (s *System) OpenRaw(d *disk.Disk) (cli.RawDevice, error) {
 }
 
 func output(name string, args ...string) string {
-	b, err := exec.Command(name, args...).Output()
+	b, err := exec.CommandContext(context.Background(), name, args...).Output()
 	if err != nil {
 		return ""
 	}
@@ -104,7 +104,7 @@ func (s *System) Components(db *drivedb.DB) []cli.Component {
 			if v := DrivedbVersion(f); v != "" {
 				detail += "  (" + v + ")"
 			}
-			f.Close()
+			_ = f.Close() // read-only file
 		}
 		cs = append(cs, cli.Component{Name: "Drive database", Status: fmt.Sprintf("%d models", db.Models()), Detail: detail, OK: true})
 	} else {

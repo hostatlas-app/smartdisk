@@ -97,11 +97,11 @@ type Section struct {
 	Rate  float64 // bytes per second
 }
 
-// Dip is a sample much slower than both neighbours.
+// Dip is a sample much slower than both neighbors.
 type Dip struct {
 	Offset   int64
 	Rate     float64
-	Expected float64 // mean of the neighbours
+	Expected float64 // mean of the neighbors
 }
 
 // Result is the outcome of a read test.
@@ -160,7 +160,7 @@ func (rn *runner) readRange(off, length int64, tick func(done int64)) error {
 			res.Slow = append(res.Slow, pos)
 		}
 		switch {
-		case err != nil && !(errors.Is(err, io.EOF) && int64(got) == n):
+		case err != nil && (!errors.Is(err, io.EOF) || int64(got) != n):
 			res.Errors = append(res.Errors, ReadError{pos, err})
 		case err == nil && int64(got) != n:
 			res.Errors = append(res.Errors, ReadError{pos, io.ErrUnexpectedEOF})
@@ -174,7 +174,7 @@ func (rn *runner) readRange(off, length int64, tick func(done int64)) error {
 	return nil
 }
 
-// Run performs the read test. A cancelled ctx stops it early; the result
+// Run performs the read test. A canceled ctx stops it early; the result
 // then covers the part read so far and has Interrupted set. The only errors
 // returned are invalid configurations.
 func Run(ctx context.Context, r io.ReaderAt, cfg Config, now func() time.Time, progress func(Event)) (*Result, error) {
@@ -267,12 +267,12 @@ func (rn *runner) samples(size int64) error {
 	return nil
 }
 
-// DipFactor: a sample slower than this share of its neighbours' mean is a dip.
+// DipFactor: a sample slower than this share of its neighbors' mean is a dip.
 const DipFactor = 0.6
 
 // evaluate finds speed dips and sets the verdict.
 //
-// A sample much slower than both neighbours points at retries or weak areas;
+// A sample much slower than both neighbors points at retries or weak areas;
 // the normal outer→inner slowdown of HDDs is gradual and is not flagged. SSD
 // read speed legitimately varies (trimmed/empty areas read faster), so dips
 // are only evaluated on spinning disks.

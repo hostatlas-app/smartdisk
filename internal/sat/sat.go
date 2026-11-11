@@ -110,6 +110,9 @@ func FindBOTInterface(cfg []byte) (Interface, error) {
 	return Interface{}, ErrNoBOT
 }
 
+// MaxTransfer bounds one data phase (65535 log sectors, the READ LOG EXT maximum).
+const MaxTransfer = 0xFFFF * ata.SectorSize
+
 // Device is a SAT device on a claimed Bulk-Only interface.
 type Device struct {
 	T     Transport
@@ -126,7 +129,7 @@ const (
 // ResetRecovery is the Bulk-Only reset recovery: mass storage reset, then
 // clear both endpoints.
 func (d *Device) ResetRecovery() {
-	_, _ = d.T.Control(0x21, 0xFF, 0, uint16(d.Iface.Number), nil, controlTimeout)
+	_, _ = d.T.Control(0x21, 0xFF, 0, uint16(d.Iface.Number), nil, controlTimeout) //nolint:gosec // G115: interface numbers are 8-bit descriptor fields
 	_ = d.T.ClearHalt(d.Iface.In)
 	_ = d.T.ClearHalt(d.Iface.Out)
 }
@@ -136,15 +139,18 @@ func (d *Device) Command(cdb, data []byte, timeout time.Duration) error {
 	if len(cdb) == 0 || len(cdb) > 16 {
 		return fmt.Errorf("sat: invalid CDB length %d", len(cdb))
 	}
+	if len(data) > MaxTransfer {
+		return fmt.Errorf("sat: transfer of %d bytes exceeds %d", len(data), MaxTransfer)
+	}
 	d.tag++
 	cbw := make([]byte, 31)
 	binary.LittleEndian.PutUint32(cbw[0:], cbwSignature)
 	binary.LittleEndian.PutUint32(cbw[4:], d.tag)
-	binary.LittleEndian.PutUint32(cbw[8:], uint32(len(data)))
+	binary.LittleEndian.PutUint32(cbw[8:], uint32(len(data))) //nolint:gosec // G115: len(data) ≤ MaxTransfer
 	if len(data) > 0 {
 		cbw[12] = 0x80 // data-in
 	}
-	cbw[14] = byte(len(cdb))
+	cbw[14] = byte(len(cdb)) //nolint:gosec // G115: checked ≤ 16 above
 	copy(cbw[15:], cdb)
 
 	if _, err := d.T.Bulk(d.Iface.Out, cbw, cbwTimeout); err != nil {
@@ -241,7 +247,7 @@ func PassThroughIn(tf TaskFile, sectors int) []byte {
 	cdb[1] = 4 << 1 // protocol 4 = PIO data-in
 	cdb[2] = 0x0E   // T_DIR=in, BYT_BLOK=1, T_LENGTH=sector count field
 	cdb[4] = tf.Features
-	cdb[6] = byte(sectors)
+	cdb[6] = byte(sectors) //nolint:gosec // G115: callers check 1..255 (ATAIn)
 	cdb[8] = tf.LBALow
 	cdb[10] = tf.LBAMid
 	cdb[12] = tf.LBAHigh
@@ -268,11 +274,11 @@ func PassThroughReadLogExt(addr byte, page uint16, count int) []byte {
 	cdb[0] = 0x85
 	cdb[1] = 4<<1 | 1 // PIO data-in, EXTEND (48-bit)
 	cdb[2] = 0x0E
-	cdb[5] = byte(count >> 8)
-	cdb[6] = byte(count)
-	cdb[8] = addr            // LBA 7:0   – log address
-	cdb[9] = byte(page >> 8) // LBA 39:32 – page number 15:8
-	cdb[10] = byte(page)     // LBA 15:8  – page number 7:0
+	cdb[5] = byte(count >> 8) //nolint:gosec // G115: 16-bit count split into two bytes (ReadLogExt checks ≤ 0xFFFF)
+	cdb[6] = byte(count)      //nolint:gosec // G115: low byte of the 16-bit count
+	cdb[8] = addr             // LBA 7:0   – log address
+	cdb[9] = byte(page >> 8)  //nolint:gosec // G115: LBA 39:32 – page number 15:8
+	cdb[10] = byte(page)      //nolint:gosec // G115: LBA 15:8 – page number 7:0
 	cdb[14] = ata.CmdReadLogExt
 	return cdb
 }

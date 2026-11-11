@@ -43,7 +43,7 @@ func devstatValue(page []byte, index, size int) *int64 {
 	}
 	var v int64
 	if size < 0 {
-		v = int64(int8(e[0]))
+		v = int64(int8(e[0])) //nolint:gosec // G115: deliberate two's-complement reinterpretation of a signed byte
 	} else {
 		for i := size - 1; i >= 0; i-- {
 			v = v<<8 | int64(e[i])
@@ -138,7 +138,7 @@ func FarmSwap(v uint64) uint64 {
 func farmASCII(v uint64) string {
 	var b strings.Builder
 	for i := 7; i >= 0; i-- {
-		if c := byte(v >> (uint(i) * 8)); c >= 32 && c < 127 {
+		if c := byte(v >> (uint(i) * 8)); c >= 32 && c < 127 { //nolint:gosec // G115: extracting one byte is the intent
 			b.WriteByte(c)
 		}
 	}
@@ -156,7 +156,7 @@ func ParseFarm(header, info []byte) *smart.Farm {
 	}
 	get := func(i int) int64 {
 		v, _ := farmField(info, i)
-		return int64(v)
+		return int64(v) //nolint:gosec // G115: farmField returns the 56-bit value with the top byte stripped
 	}
 	f := &smart.Farm{
 		PowerOnHours:    get(19),
@@ -216,7 +216,7 @@ func CollectExtraLogs(read GPLReader, model, family string, logs map[string][]by
 			supported := SupportedDevStatPages(p0)
 			for _, p := range DevStatPages {
 				if supported[p] && p < n {
-					if b, err := read(LogDevStats, uint16(p), 1); err == nil {
+					if b, err := read(LogDevStats, uint16(p), 1); err == nil { //nolint:gosec // G115: p is one of DevStatPages (≤ 7)
 						logs[DevStatKey(p)] = b
 					}
 				}
@@ -224,7 +224,7 @@ func CollectExtraLogs(read GPLReader, model, family string, logs map[string][]by
 		}
 	}
 	if n := pagesOf(LogSeagateFARM); n >= 6 && IsSeagate(model, family) {
-		perPage := uint16(n / 6) // FARM has six pages of equal size
+		perPage := uint16(n / 6) //nolint:gosec // G115: n comes from a uint16 directory word; FARM has six pages of equal size
 		if h, err := read(LogSeagateFARM, 0, 1); err == nil {
 			if info, err := read(LogSeagateFARM, perPage, 1); err == nil {
 				logs[FarmHeaderKey] = h

@@ -241,6 +241,9 @@ func TestCommandArguments(t *testing.T) {
 	if err := dev.Command(nil, nil, time.Second); err == nil {
 		t.Error("empty CDB accepted")
 	}
+	if err := dev.Command(make([]byte, 16), make([]byte, sat.MaxTransfer+1), time.Second); err == nil {
+		t.Error("transfer above MaxTransfer accepted")
+	}
 	if err := dev.Command(make([]byte, 17), nil, time.Second); err == nil {
 		t.Error("17-byte CDB accepted")
 	}

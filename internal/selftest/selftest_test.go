@@ -241,7 +241,7 @@ func TestWaitReadFailure(t *testing.T) {
 }
 
 func TestWaitDefaults(t *testing.T) {
-	// Real sleep with a cancelled context returns at once and aborts.
+	// Real sleep with a canceled context returns at once and aborts.
 	f := newDrive()
 	_ = f.ops().Start(ata.SelfTestShort)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -251,15 +251,15 @@ func TestWaitDefaults(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 	if time.Since(start) > time.Second {
-		t.Error("cancelled wait did not return at once")
+		t.Error("canceled wait did not return at once")
 	}
 	if err := sleepCtx(context.Background(), time.Millisecond); err != nil {
 		t.Error(err)
 	}
-	// A cancelled context always wins over an expired timer.
+	// A canceled context always wins over an expired timer.
 	for i := 0; i < 1000; i++ {
 		if err := sleepCtx(ctx, 0); err == nil {
-			t.Fatal("cancelled context ignored")
+			t.Fatal("canceled context ignored")
 		}
 	}
 }

@@ -110,7 +110,7 @@ func checkOrigin(base string) (*url.URL, error) {
 	if err != nil || b.Host == "" {
 		return nil, fmt.Errorf("invalid release URL %q", base)
 	}
-	if b.Scheme != "https" && !(b.Scheme == "http" && isLoopback(b.Host)) {
+	if b.Scheme != "https" && (b.Scheme != "http" || !isLoopback(b.Host)) {
 		return nil, fmt.Errorf("release URL must use HTTPS: %s", base)
 	}
 	return b, nil
@@ -260,7 +260,7 @@ func (up *Updater) CheckVersion(ctx context.Context, bin []byte, want string) er
 	tmp := f.Name()
 	defer os.Remove(tmp)
 	_, werr := f.Write(bin)
-	if err := errors.Join(werr, f.Close(), os.Chmod(tmp, 0o755)); err != nil {
+	if err := errors.Join(werr, f.Close(), os.Chmod(tmp, 0o755)); err != nil { //nolint:gosec // G302: the binary must be executable
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -284,14 +284,14 @@ func Replace(target string, bin []byte, privileged func(tmp, target string) erro
 	if f, err := os.CreateTemp(dir, ".smartdisk-update-*"); err == nil {
 		tmp := f.Name()
 		_, werr := f.Write(bin)
-		err := errors.Join(werr, f.Close(), os.Chmod(tmp, 0o755))
+		err := errors.Join(werr, f.Close(), os.Chmod(tmp, 0o755)) //nolint:gosec // G302: the installed binary must be executable
 		if err == nil {
 			err = os.Rename(tmp, target)
 		}
 		if err == nil {
 			return nil
 		}
-		os.Remove(tmp)
+		_ = os.Remove(tmp) // best effort; the rename failed
 	}
 	f, err := os.CreateTemp("", "smartdisk-update-*")
 	if err != nil {

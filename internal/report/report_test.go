@@ -184,10 +184,10 @@ func TestColouredOutput(t *testing.T) {
 	p.Report(Input{Disk: elementsDisk(), Data: elementsData(t)})
 	out := b.String()
 	if !strings.Contains(out, term.Bold+term.Green+"● GOOD"+term.Reset) || !strings.Contains(out, term.Green+"✓ consistent"+term.Reset) {
-		t.Error("expected coloured health and cross-check")
+		t.Error("expected colored health and cross-check")
 	}
 	if term.StripANSI(out) != render(func(p Printer) { p.Report(Input{Disk: elementsDisk(), Data: elementsData(t)}) }) {
-		t.Error("coloured and plain output must differ only in escape codes")
+		t.Error("colored and plain output must differ only in escape codes")
 	}
 	for l, code := range map[health.Level]string{health.Good: term.Green, health.Caution: term.Yellow, health.Bad: term.Red, health.Unknown: term.Dim} {
 		if LevelCode(l) != code {

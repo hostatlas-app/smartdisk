@@ -72,7 +72,7 @@ type System interface {
 type App struct {
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
-	Style          term.Style // colours (stdout and stderr share the decision, like before)
+	Style          term.Style // colors (stdout and stderr share the decision, like before)
 	Interactive    bool       // stdin and stdout are terminals
 	StderrTTY      bool       // progress lines and the update hint go to a terminal
 	Prog           string     // os.Args[0], for "sudo <prog> …" hints
@@ -311,7 +311,7 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 				continue
 			}
 			if f := fs.Lookup(name); f != nil {
-				if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); !(ok && bf.IsBoolFlag()) && i+1 < len(args) {
+				if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); (!ok || !bf.IsBoolFlag()) && i+1 < len(args) {
 					i++
 					flags = append(flags, args[i])
 				}
@@ -323,4 +323,4 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 	return pos, fs.Parse(flags)
 }
 
-var errQuit = errors.New("cancelled")
+var errQuit = errors.New("canceled")
