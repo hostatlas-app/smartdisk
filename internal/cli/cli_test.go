@@ -121,7 +121,7 @@ func TestInfoPickerAndUpload(t *testing.T) {
 	h.expect(t, h.run(), 0, []string{
 		"1)  disk0", "Choose a disk [1-4], several separated by spaces, Enter = all, q = quit:",
 		`"x" is not valid`, "there is no 9 – please enter 1 to 4",
-		"Upload this check to the HostAtlas disk cloud? [y/N]",
+		"Upload this check to the HostAtlas SmartDisk Cloud? [y/N]",
 		"Upload                  ● stored", "Cloud report ID         HA-TEST1-00000",
 		"Cloud history           1 report(s) for this drive, first on 2026-11-01",
 		"Cloud warning           capacity differs from an earlier report",

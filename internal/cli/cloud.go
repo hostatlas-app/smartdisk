@@ -254,7 +254,7 @@ func (a *App) askUpload(what, drive string) bool {
 		"  and gets its own report ID, which you can share – e.g. when selling the drive. All checks of this\n"+
 		"  drive are kept together under "+drive+", so anyone can see how it has changed over time.\n"+
 		"  Only drive data is sent – no host name, user name or files."))
-	if !a.ask(a.paint(term.Bold, "Upload "+what+" to the HostAtlas disk cloud? [y/N] "), false) {
+	if !a.ask(a.paint(term.Bold, "Upload "+what+" to the HostAtlas SmartDisk Cloud? [y/N] "), false) {
 		a.println()
 		return false
 	}
