@@ -124,7 +124,7 @@ func TestSamplesLayout(t *testing.T) {
 	}
 	// Progress: sequential events, then one per sample.
 	last := events[len(events)-1]
-	if last.Phase != PhaseSamples || last.Sample != 10 || last.Samples != 10 || last.Position < 99 {
+	if last.Phase != PhaseSamples || last.Sample != 10 || last.Samples != 10 || last.Position < 99 || last.Rate != res.Rates[9] {
 		t.Errorf("last event %+v", last)
 	}
 	if events[0].Phase != PhaseSequential || events[0].Label != "Sequential, start" || events[0].Total != GiB {

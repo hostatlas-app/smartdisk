@@ -75,7 +75,7 @@ type Event struct {
 	Phase       Phase
 	Label       string        // sequential section name
 	Done, Total int64         // bytes of the current section / scan
-	Rate        float64       // bytes per second so far (section or scan)
+	Rate        float64       // bytes per second: so far (section, scan) or of the finished sample
 	Sample      int           // 1-based sample number (PhaseSamples)
 	Samples     int           // number of samples
 	Position    float64       // offset of the sample in percent of the disk
@@ -262,6 +262,7 @@ func (rn *runner) samples(size int64) error {
 		res.Rates = append(res.Rates, rate(chunk, res.Busy-busy0))
 		res.RateOffsets = append(res.RateOffsets, off)
 		rn.emit(Event{Phase: PhaseSamples, Sample: i + 1, Samples: n, Done: res.BytesRead,
+			Rate:     res.Rates[len(res.Rates)-1], // this sample's speed, for live charts
 			Position: float64(off) * 100 / float64(size), Errors: len(res.Errors), Slow: len(res.Slow)})
 	}
 	return nil
