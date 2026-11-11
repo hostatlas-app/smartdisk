@@ -39,7 +39,9 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          # Latest 1.27 patch release (security fixes); go.mod only sets the minimum.
+          go-version: "1.27.x"
+          check-latest: true
 
       - name: Test
         run: go vet ./... && go test ./...
