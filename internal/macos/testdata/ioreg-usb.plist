@@ -1,0 +1,830 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+	<dict>
+		<key>Device Speed</key>
+		<integer>4</integer>
+		<key>IOObjectClass</key>
+		<string>IOUSBHostDevice</string>
+		<key>IORegistryEntryChildren</key>
+		<array>
+			<dict>
+				<key>IOObjectClass</key>
+				<string>AppleUSB30Hub</string>
+				<key>IORegistryEntryChildren</key>
+				<array>
+					<dict>
+						<key>IOObjectClass</key>
+						<string>AppleUSB30HubPort</string>
+						<key>IORegistryEntryChildren</key>
+						<array>
+							<dict>
+								<key>Device Speed</key>
+								<integer>3</integer>
+								<key>IOObjectClass</key>
+								<string>IOUSBHostDevice</string>
+								<key>IORegistryEntryChildren</key>
+								<array>
+									<dict>
+										<key>IOObjectClass</key>
+										<string>AppleUSB30Hub</string>
+										<key>IORegistryEntryChildren</key>
+										<array>
+											<dict>
+												<key>IOObjectClass</key>
+												<string>AppleUSB30HubPort</string>
+												<key>IORegistryEntryChildren</key>
+												<array>
+													<dict>
+														<key>Device Speed</key>
+														<integer>3</integer>
+														<key>IOObjectClass</key>
+														<string>IOUSBHostDevice</string>
+														<key>IORegistryEntryChildren</key>
+														<array>
+															<dict>
+																<key>IOObjectClass</key>
+																<string>IOUSBHostInterface</string>
+																<key>IORegistryEntryChildren</key>
+																<array>
+																	<dict>
+																		<key>IOObjectClass</key>
+																		<string>IOUSBMassStorageInterfaceNub</string>
+																		<key>IORegistryEntryChildren</key>
+																		<array>
+																			<dict>
+																				<key>IOObjectClass</key>
+																				<string>IOUSBMassStorageDriverNub</string>
+																				<key>IORegistryEntryChildren</key>
+																				<array>
+																					<dict>
+																						<key>IOObjectClass</key>
+																						<string>IOUSBMassStorageDriver</string>
+																						<key>IORegistryEntryChildren</key>
+																						<array>
+																							<dict>
+																								<key>IOObjectClass</key>
+																								<string>IOSCSILogicalUnitNub</string>
+																								<key>IORegistryEntryChildren</key>
+																								<array>
+																									<dict>
+																										<key>IOObjectClass</key>
+																										<string>IOSCSIPeripheralDeviceType00</string>
+																										<key>IORegistryEntryChildren</key>
+																										<array>
+																											<dict>
+																												<key>IOObjectClass</key>
+																												<string>IOBlockStorageServices</string>
+																												<key>IORegistryEntryChildren</key>
+																												<array>
+																													<dict>
+																														<key>IOObjectClass</key>
+																														<string>IOBlockStorageDriver</string>
+																														<key>IORegistryEntryChildren</key>
+																														<array>
+																															<dict>
+																																<key>BSD Name</key>
+																																<string>disk12</string>
+																																<key>IOObjectClass</key>
+																																<string>IOMedia</string>
+																																<key>IORegistryEntryChildren</key>
+																																<array>
+																																	<dict>
+																																		<key>IOObjectClass</key>
+																																		<string>IOGUIDPartitionScheme</string>
+																																		<key>IORegistryEntryChildren</key>
+																																		<array>
+																																			<dict>
+																																				<key>BSD Name</key>
+																																				<string>disk12s1</string>
+																																				<key>IOObjectClass</key>
+																																				<string>IOMedia</string>
+																																				<key>IORegistryEntryName</key>
+																																				<string>Volume</string>
+																																			</dict>
+																																		</array>
+																																		<key>IORegistryEntryName</key>
+																																		<string>IOGUIDPartitionScheme</string>
+																																	</dict>
+																																</array>
+																																<key>IORegistryEntryName</key>
+																																<string>WD Elements 25A3 Media</string>
+																															</dict>
+																														</array>
+																														<key>IORegistryEntryName</key>
+																														<string>IOBlockStorageDriver</string>
+																													</dict>
+																												</array>
+																												<key>IORegistryEntryName</key>
+																												<string>IOBlockStorageServices</string>
+																											</dict>
+																										</array>
+																										<key>IORegistryEntryName</key>
+																										<string>IOSCSIPeripheralDeviceType00</string>
+																									</dict>
+																								</array>
+																								<key>IORegistryEntryName</key>
+																								<string>IOSCSILogicalUnitNub</string>
+																							</dict>
+																						</array>
+																						<key>IORegistryEntryName</key>
+																						<string>IOUSBMassStorageDriver</string>
+																					</dict>
+																				</array>
+																				<key>IORegistryEntryName</key>
+																				<string>IOUSBMassStorageDriverNub</string>
+																				<key>USB Product Name</key>
+																				<string>Elements 25A3</string>
+																				<key>idProduct</key>
+																				<integer>9635</integer>
+																				<key>idVendor</key>
+																				<integer>4184</integer>
+																			</dict>
+																		</array>
+																		<key>IORegistryEntryName</key>
+																		<string>IOUSBMassStorageInterfaceNub</string>
+																		<key>USB Product Name</key>
+																		<string>Elements 25A3</string>
+																		<key>idProduct</key>
+																		<integer>9635</integer>
+																		<key>idVendor</key>
+																		<integer>4184</integer>
+																	</dict>
+																</array>
+																<key>IORegistryEntryName</key>
+																<string>IOUSBHostInterface</string>
+																<key>USB Product Name</key>
+																<string>Elements 25A3</string>
+																<key>USB Serial Number</key>
+																<string>TESTSERIAL0005</string>
+																<key>USB Vendor Name</key>
+																<string>Western Digital</string>
+																<key>idProduct</key>
+																<integer>9635</integer>
+																<key>idVendor</key>
+																<integer>4184</integer>
+															</dict>
+														</array>
+														<key>IORegistryEntryName</key>
+														<string>Elements 25A3</string>
+														<key>USB Product Name</key>
+														<string>Elements 25A3</string>
+														<key>USB Serial Number</key>
+														<string>TESTSERIAL0005</string>
+														<key>USB Vendor Name</key>
+														<string>Western Digital</string>
+														<key>idProduct</key>
+														<integer>9635</integer>
+														<key>idVendor</key>
+														<integer>4184</integer>
+													</dict>
+												</array>
+												<key>IORegistryEntryName</key>
+												<string>AppleUSB30HubPort</string>
+											</dict>
+										</array>
+										<key>IORegistryEntryName</key>
+										<string>AppleUSB30Hub</string>
+									</dict>
+								</array>
+								<key>IORegistryEntryName</key>
+								<string>USB3.1 Hub</string>
+								<key>USB Product Name</key>
+								<string>USB3.1 Hub</string>
+								<key>USB Vendor Name</key>
+								<string>GenesysLogic</string>
+								<key>idProduct</key>
+								<integer>1574</integer>
+								<key>idVendor</key>
+								<integer>1507</integer>
+							</dict>
+						</array>
+						<key>IORegistryEntryName</key>
+						<string>AppleUSB30HubPort</string>
+					</dict>
+					<dict>
+						<key>IOObjectClass</key>
+						<string>AppleUSB30HubPort</string>
+						<key>IORegistryEntryChildren</key>
+						<array>
+							<dict>
+								<key>Device Speed</key>
+								<integer>4</integer>
+								<key>IOObjectClass</key>
+								<string>IOUSBHostDevice</string>
+								<key>IORegistryEntryChildren</key>
+								<array>
+									<dict>
+										<key>IOObjectClass</key>
+										<string>IOUSBHostInterface</string>
+										<key>IORegistryEntryChildren</key>
+										<array>
+											<dict>
+												<key>IOObjectClass</key>
+												<string>IOUSBMassStorageInterfaceNub</string>
+												<key>IORegistryEntryChildren</key>
+												<array>
+													<dict>
+														<key>IOObjectClass</key>
+														<string>IOUSBMassStorageDriverNub</string>
+														<key>IORegistryEntryChildren</key>
+														<array>
+															<dict>
+																<key>IOObjectClass</key>
+																<string>IOUSBMassStorageUASDriver</string>
+																<key>IORegistryEntryChildren</key>
+																<array>
+																	<dict>
+																		<key>IOObjectClass</key>
+																		<string>IOSCSITargetDevice</string>
+																		<key>IORegistryEntryChildren</key>
+																		<array>
+																			<dict>
+																				<key>IOObjectClass</key>
+																				<string>IOSCSIHierarchicalLogicalUnit</string>
+																				<key>IORegistryEntryChildren</key>
+																				<array>
+																					<dict>
+																						<key>IOObjectClass</key>
+																						<string>IOSCSIPeripheralDeviceType00</string>
+																						<key>IORegistryEntryChildren</key>
+																						<array>
+																							<dict>
+																								<key>IOObjectClass</key>
+																								<string>IOBlockStorageServices</string>
+																								<key>IORegistryEntryChildren</key>
+																								<array>
+																									<dict>
+																										<key>IOObjectClass</key>
+																										<string>IOBlockStorageDriver</string>
+																										<key>IORegistryEntryChildren</key>
+																										<array>
+																											<dict>
+																												<key>BSD Name</key>
+																												<string>disk4</string>
+																												<key>IOObjectClass</key>
+																												<string>IOMedia</string>
+																												<key>IORegistryEntryChildren</key>
+																												<array>
+																													<dict>
+																														<key>IOObjectClass</key>
+																														<string>IOGUIDPartitionScheme</string>
+																														<key>IORegistryEntryChildren</key>
+																														<array>
+																															<dict>
+																																<key>BSD Name</key>
+																																<string>disk4s1</string>
+																																<key>IOObjectClass</key>
+																																<string>IOMedia</string>
+																																<key>IORegistryEntryName</key>
+																																<string>Volume</string>
+																															</dict>
+																															<dict>
+																																<key>BSD Name</key>
+																																<string>disk4s2</string>
+																																<key>IOObjectClass</key>
+																																<string>IOMedia</string>
+																																<key>IORegistryEntryChildren</key>
+																																<array>
+																																	<dict>
+																																		<key>IOObjectClass</key>
+																																		<string>AppleAPFSContainerScheme</string>
+																																		<key>IORegistryEntryChildren</key>
+																																		<array>
+																																			<dict>
+																																				<key>BSD Name</key>
+																																				<string>disk5</string>
+																																				<key>IOObjectClass</key>
+																																				<string>AppleAPFSMedia</string>
+																																				<key>IORegistryEntryChildren</key>
+																																				<array>
+																																					<dict>
+																																						<key>IOObjectClass</key>
+																																						<string>AppleAPFSContainer</string>
+																																						<key>IORegistryEntryChildren</key>
+																																						<array>
+																																							<dict>
+																																								<key>BSD Name</key>
+																																								<string>disk5s1</string>
+																																								<key>IOObjectClass</key>
+																																								<string>AppleAPFSVolume</string>
+																																								<key>IORegistryEntryName</key>
+																																								<string>Volume</string>
+																																							</dict>
+																																							<dict>
+																																								<key>BSD Name</key>
+																																								<string>disk5s2</string>
+																																								<key>IOObjectClass</key>
+																																								<string>AppleAPFSVolume</string>
+																																								<key>IORegistryEntryName</key>
+																																								<string>Volume</string>
+																																							</dict>
+																																							<dict>
+																																								<key>BSD Name</key>
+																																								<string>disk5s3</string>
+																																								<key>IOObjectClass</key>
+																																								<string>AppleAPFSVolume</string>
+																																								<key>IORegistryEntryName</key>
+																																								<string>Volume</string>
+																																							</dict>
+																																							<dict>
+																																								<key>BSD Name</key>
+																																								<string>disk5s4</string>
+																																								<key>IOObjectClass</key>
+																																								<string>AppleAPFSVolume</string>
+																																								<key>IORegistryEntryName</key>
+																																								<string>Volume</string>
+																																							</dict>
+																																							<dict>
+																																								<key>BSD Name</key>
+																																								<string>disk5s5</string>
+																																								<key>IOObjectClass</key>
+																																								<string>AppleAPFSVolume</string>
+																																								<key>IORegistryEntryName</key>
+																																								<string>Volume</string>
+																																							</dict>
+																																							<dict>
+																																								<key>BSD Name</key>
+																																								<string>disk5s6</string>
+																																								<key>IOObjectClass</key>
+																																								<string>AppleAPFSVolume</string>
+																																								<key>IORegistryEntryName</key>
+																																								<string>Volume</string>
+																																							</dict>
+																																							<dict>
+																																								<key>BSD Name</key>
+																																								<string>disk5s7</string>
+																																								<key>IOObjectClass</key>
+																																								<string>AppleAPFSVolume</string>
+																																								<key>IORegistryEntryName</key>
+																																								<string>Volume</string>
+																																							</dict>
+																																							<dict>
+																																								<key>BSD Name</key>
+																																								<string>disk5s8</string>
+																																								<key>IOObjectClass</key>
+																																								<string>AppleAPFSVolume</string>
+																																								<key>IORegistryEntryName</key>
+																																								<string>Volume</string>
+																																							</dict>
+																																						</array>
+																																						<key>IORegistryEntryName</key>
+																																						<string>AppleAPFSContainer</string>
+																																					</dict>
+																																				</array>
+																																				<key>IORegistryEntryName</key>
+																																				<string>AppleAPFSMedia</string>
+																																			</dict>
+																																		</array>
+																																		<key>IORegistryEntryName</key>
+																																		<string>AppleAPFSContainerScheme</string>
+																																	</dict>
+																																</array>
+																																<key>IORegistryEntryName</key>
+																																<string>Volume</string>
+																															</dict>
+																														</array>
+																														<key>IORegistryEntryName</key>
+																														<string>IOGUIDPartitionScheme</string>
+																													</dict>
+																												</array>
+																												<key>IORegistryEntryName</key>
+																												<string>Realtek RTL9210B-CG Media</string>
+																											</dict>
+																										</array>
+																										<key>IORegistryEntryName</key>
+																										<string>IOBlockStorageDriver</string>
+																									</dict>
+																								</array>
+																								<key>IORegistryEntryName</key>
+																								<string>IOBlockStorageServices</string>
+																							</dict>
+																						</array>
+																						<key>IORegistryEntryName</key>
+																						<string>IOSCSIPeripheralDeviceType00</string>
+																					</dict>
+																				</array>
+																				<key>IORegistryEntryName</key>
+																				<string>IOSCSIHierarchicalLogicalUnit</string>
+																			</dict>
+																		</array>
+																		<key>IORegistryEntryName</key>
+																		<string>IOSCSITargetDevice</string>
+																	</dict>
+																</array>
+																<key>IORegistryEntryName</key>
+																<string>IOUSBMassStorageUASDriver</string>
+															</dict>
+														</array>
+														<key>IORegistryEntryName</key>
+														<string>IOUSBMassStorageDriverNub</string>
+														<key>USB Product Name</key>
+														<string>RTL9210B-CG</string>
+														<key>idProduct</key>
+														<integer>37392</integer>
+														<key>idVendor</key>
+														<integer>3034</integer>
+													</dict>
+												</array>
+												<key>IORegistryEntryName</key>
+												<string>IOUSBMassStorageInterfaceNub</string>
+												<key>USB Product Name</key>
+												<string>RTL9210B-CG</string>
+												<key>idProduct</key>
+												<integer>37392</integer>
+												<key>idVendor</key>
+												<integer>3034</integer>
+											</dict>
+										</array>
+										<key>IORegistryEntryName</key>
+										<string>IOUSBHostInterface</string>
+										<key>USB Product Name</key>
+										<string>RTL9210B-CG</string>
+										<key>USB Serial Number</key>
+										<string>TESTSERIAL0006</string>
+										<key>USB Vendor Name</key>
+										<string>Realtek</string>
+										<key>idProduct</key>
+										<integer>37392</integer>
+										<key>idVendor</key>
+										<integer>3034</integer>
+									</dict>
+								</array>
+								<key>IORegistryEntryName</key>
+								<string>RTL9210B-CG</string>
+								<key>USB Product Name</key>
+								<string>RTL9210B-CG</string>
+								<key>USB Serial Number</key>
+								<string>TESTSERIAL0006</string>
+								<key>USB Vendor Name</key>
+								<string>Realtek</string>
+								<key>idProduct</key>
+								<integer>37392</integer>
+								<key>idVendor</key>
+								<integer>3034</integer>
+							</dict>
+						</array>
+						<key>IORegistryEntryName</key>
+						<string>AppleUSB30HubPort</string>
+					</dict>
+					<dict>
+						<key>IOObjectClass</key>
+						<string>AppleUSB30HubPort</string>
+						<key>IORegistryEntryChildren</key>
+						<array>
+							<dict>
+								<key>Device Speed</key>
+								<integer>3</integer>
+								<key>IOObjectClass</key>
+								<string>IOUSBHostDevice</string>
+								<key>IORegistryEntryChildren</key>
+								<array>
+									<dict>
+										<key>IOObjectClass</key>
+										<string>AppleUSB30Hub</string>
+										<key>IORegistryEntryChildren</key>
+										<array>
+											<dict>
+												<key>IOObjectClass</key>
+												<string>AppleUSB30HubPort</string>
+												<key>IORegistryEntryChildren</key>
+												<array>
+													<dict>
+														<key>Device Speed</key>
+														<integer>3</integer>
+														<key>IOObjectClass</key>
+														<string>IOUSBHostDevice</string>
+														<key>IORegistryEntryChildren</key>
+														<array>
+															<dict>
+																<key>IOObjectClass</key>
+																<string>IOUSBHostInterface</string>
+																<key>IORegistryEntryChildren</key>
+																<array>
+																	<dict>
+																		<key>IOObjectClass</key>
+																		<string>IOUserNetworkEthernet</string>
+																		<key>IORegistryEntryChildren</key>
+																		<array>
+																			<dict>
+																				<key>IOObjectClass</key>
+																				<string>IOSkywalkLegacyEthernet</string>
+																				<key>IORegistryEntryChildren</key>
+																				<array>
+																					<dict>
+																						<key>BSD Name</key>
+																						<string>en7</string>
+																						<key>IOObjectClass</key>
+																						<string>IOSkywalkLegacyEthernetInterface</string>
+																						<key>IORegistryEntryName</key>
+																						<string>en7</string>
+																					</dict>
+																				</array>
+																				<key>IORegistryEntryName</key>
+																				<string>IOSkywalkLegacyEthernet</string>
+																			</dict>
+																		</array>
+																		<key>IORegistryEntryName</key>
+																		<string>AppleUserECM</string>
+																	</dict>
+																</array>
+																<key>IORegistryEntryName</key>
+																<string>CDC Communications Control</string>
+																<key>USB Product Name</key>
+																<string>USB 10/100/1000 LAN</string>
+																<key>USB Serial Number</key>
+																<string>TESTSERIAL0007</string>
+																<key>USB Vendor Name</key>
+																<string>Realtek</string>
+																<key>idProduct</key>
+																<integer>33107</integer>
+																<key>idVendor</key>
+																<integer>3034</integer>
+															</dict>
+														</array>
+														<key>IORegistryEntryName</key>
+														<string>USB 10/100/1000 LAN</string>
+														<key>USB Product Name</key>
+														<string>USB 10_100_1000 LAN</string>
+														<key>USB Serial Number</key>
+														<string>TESTSERIAL0007</string>
+														<key>USB Vendor Name</key>
+														<string>Realtek</string>
+														<key>idProduct</key>
+														<integer>33107</integer>
+														<key>idVendor</key>
+														<integer>3034</integer>
+													</dict>
+												</array>
+												<key>IORegistryEntryName</key>
+												<string>AppleUSB30HubPort</string>
+											</dict>
+										</array>
+										<key>IORegistryEntryName</key>
+										<string>AppleUSB30Hub</string>
+									</dict>
+								</array>
+								<key>IORegistryEntryName</key>
+								<string>USB3.0 Hub</string>
+								<key>USB Product Name</key>
+								<string>USB3.0 Hub</string>
+								<key>USB Serial Number</key>
+								<string>TESTSERIAL0004</string>
+								<key>USB Vendor Name</key>
+								<string>VIA Labs, Inc.</string>
+								<key>idProduct</key>
+								<integer>2071</integer>
+								<key>idVendor</key>
+								<integer>8457</integer>
+							</dict>
+						</array>
+						<key>IORegistryEntryName</key>
+						<string>AppleUSB30HubPort</string>
+					</dict>
+				</array>
+				<key>IORegistryEntryName</key>
+				<string>AppleUSB30Hub</string>
+			</dict>
+		</array>
+		<key>IORegistryEntryName</key>
+		<string>4-Port USB 3.0 Hub</string>
+		<key>USB Product Name</key>
+		<string>4-Port USB 3.0 Hub</string>
+		<key>USB Vendor Name</key>
+		<string>Generic</string>
+		<key>idProduct</key>
+		<integer>1056</integer>
+		<key>idVendor</key>
+		<integer>3034</integer>
+	</dict>
+	<dict>
+		<key>Device Speed</key>
+		<integer>2</integer>
+		<key>IOObjectClass</key>
+		<string>IOUSBHostDevice</string>
+		<key>IORegistryEntryChildren</key>
+		<array>
+			<dict>
+				<key>IOObjectClass</key>
+				<string>AppleUSB20Hub</string>
+				<key>IORegistryEntryChildren</key>
+				<array>
+					<dict>
+						<key>IOObjectClass</key>
+						<string>AppleUSB20HubPort</string>
+						<key>IORegistryEntryChildren</key>
+						<array>
+							<dict>
+								<key>Device Speed</key>
+								<integer>2</integer>
+								<key>IOObjectClass</key>
+								<string>IOUSBHostDevice</string>
+								<key>IORegistryEntryChildren</key>
+								<array>
+									<dict>
+										<key>IOObjectClass</key>
+										<string>AppleUSB20Hub</string>
+										<key>IORegistryEntryChildren</key>
+										<array>
+											<dict>
+												<key>IOObjectClass</key>
+												<string>AppleUSB20HubPort</string>
+												<key>IORegistryEntryChildren</key>
+												<array>
+													<dict>
+														<key>Device Speed</key>
+														<integer>2</integer>
+														<key>IOObjectClass</key>
+														<string>IOUSBHostDevice</string>
+														<key>IORegistryEntryName</key>
+														<string>HD Pro Webcam C920</string>
+														<key>USB Product Name</key>
+														<string>HD Pro Webcam C920</string>
+														<key>USB Serial Number</key>
+														<string>TESTSERIAL0001</string>
+														<key>idProduct</key>
+														<integer>2093</integer>
+														<key>idVendor</key>
+														<integer>1133</integer>
+													</dict>
+												</array>
+												<key>IORegistryEntryName</key>
+												<string>AppleUSB20HubPort</string>
+											</dict>
+										</array>
+										<key>IORegistryEntryName</key>
+										<string>AppleUSB20Hub</string>
+									</dict>
+								</array>
+								<key>IORegistryEntryName</key>
+								<string>USB2.1 Hub</string>
+								<key>USB Product Name</key>
+								<string>USB2.1 Hub</string>
+								<key>USB Vendor Name</key>
+								<string>GenesysLogic</string>
+								<key>idProduct</key>
+								<integer>1552</integer>
+								<key>idVendor</key>
+								<integer>1507</integer>
+							</dict>
+						</array>
+						<key>IORegistryEntryName</key>
+						<string>AppleUSB20HubPort</string>
+					</dict>
+					<dict>
+						<key>IOObjectClass</key>
+						<string>AppleUSB20HubPort</string>
+						<key>IORegistryEntryChildren</key>
+						<array>
+							<dict>
+								<key>Device Speed</key>
+								<integer>2</integer>
+								<key>IOObjectClass</key>
+								<string>IOUSBHostDevice</string>
+								<key>IORegistryEntryChildren</key>
+								<array>
+									<dict>
+										<key>IOObjectClass</key>
+										<string>AppleUSB20Hub</string>
+										<key>IORegistryEntryChildren</key>
+										<array>
+											<dict>
+												<key>IOObjectClass</key>
+												<string>AppleUSB20HubPort</string>
+												<key>IORegistryEntryChildren</key>
+												<array>
+													<dict>
+														<key>Device Speed</key>
+														<integer>2</integer>
+														<key>IOObjectClass</key>
+														<string>IOUSBHostDevice</string>
+														<key>IORegistryEntryName</key>
+														<string>USB Billboard Device</string>
+														<key>USB Product Name</key>
+														<string>USB Billboard Device</string>
+														<key>USB Serial Number</key>
+														<string>TESTSERIAL0002</string>
+														<key>USB Vendor Name</key>
+														<string>VIA Labs, Inc.</string>
+														<key>idProduct</key>
+														<integer>34839</integer>
+														<key>idVendor</key>
+														<integer>8457</integer>
+													</dict>
+												</array>
+												<key>IORegistryEntryName</key>
+												<string>AppleUSB20HubPort</string>
+											</dict>
+											<dict>
+												<key>IOObjectClass</key>
+												<string>AppleUSB20HubPort</string>
+												<key>IORegistryEntryChildren</key>
+												<array>
+													<dict>
+														<key>Device Speed</key>
+														<integer>1</integer>
+														<key>IOObjectClass</key>
+														<string>IOUSBHostDevice</string>
+														<key>IORegistryEntryName</key>
+														<string>USB 2.0 BILLBOARD</string>
+														<key>USB Product Name</key>
+														<string>USB 2.0 BILLBOARD</string>
+														<key>USB Serial Number</key>
+														<string>TESTSERIAL0002</string>
+														<key>USB Vendor Name</key>
+														<string>VLI Inc.</string>
+														<key>idProduct</key>
+														<integer>259</integer>
+														<key>idVendor</key>
+														<integer>8457</integer>
+													</dict>
+												</array>
+												<key>IORegistryEntryName</key>
+												<string>AppleUSB20HubPort</string>
+											</dict>
+											<dict>
+												<key>IOObjectClass</key>
+												<string>AppleUSB20HubPort</string>
+												<key>IORegistryEntryChildren</key>
+												<array>
+													<dict>
+														<key>Device Speed</key>
+														<integer>1</integer>
+														<key>IOObjectClass</key>
+														<string>IOUSBHostDevice</string>
+														<key>IORegistryEntryName</key>
+														<string>DYMO LabelWriter 450</string>
+														<key>USB Product Name</key>
+														<string>DYMO LabelWriter 450</string>
+														<key>USB Serial Number</key>
+														<string>TESTSERIAL0003</string>
+														<key>USB Vendor Name</key>
+														<string>DYMO</string>
+														<key>idProduct</key>
+														<integer>32</integer>
+														<key>idVendor</key>
+														<integer>2338</integer>
+													</dict>
+												</array>
+												<key>IORegistryEntryName</key>
+												<string>AppleUSB20HubPort</string>
+											</dict>
+										</array>
+										<key>IORegistryEntryName</key>
+										<string>AppleUSB20Hub</string>
+									</dict>
+								</array>
+								<key>IORegistryEntryName</key>
+								<string>USB2.0 Hub</string>
+								<key>USB Product Name</key>
+								<string>USB2.0 Hub</string>
+								<key>USB Serial Number</key>
+								<string>TESTSERIAL0004</string>
+								<key>USB Vendor Name</key>
+								<string>VIA Labs, Inc.</string>
+								<key>idProduct</key>
+								<integer>10263</integer>
+								<key>idVendor</key>
+								<integer>8457</integer>
+							</dict>
+						</array>
+						<key>IORegistryEntryName</key>
+						<string>AppleUSB20HubPort</string>
+					</dict>
+				</array>
+				<key>IORegistryEntryName</key>
+				<string>AppleUSB20Hub</string>
+			</dict>
+		</array>
+		<key>IORegistryEntryName</key>
+		<string>4-Port USB 2.0 Hub</string>
+		<key>USB Product Name</key>
+		<string>4-Port USB 2.0 Hub</string>
+		<key>USB Vendor Name</key>
+		<string>Generic</string>
+		<key>idProduct</key>
+		<integer>21536</integer>
+		<key>idVendor</key>
+		<integer>3034</integer>
+	</dict>
+	<dict>
+		<key>Device Speed</key>
+		<integer>1</integer>
+		<key>IOObjectClass</key>
+		<string>IOUSBHostDevice</string>
+		<key>IORegistryEntryName</key>
+		<string>USB 2.0 BILLBOARD</string>
+		<key>USB Product Name</key>
+		<string>USB 2.0 BILLBOARD</string>
+		<key>USB Serial Number</key>
+		<string>TESTSERIAL0002</string>
+		<key>USB Vendor Name</key>
+		<string>VLI Inc.</string>
+		<key>idProduct</key>
+		<integer>259</integer>
+		<key>idVendor</key>
+		<integer>8457</integer>
+	</dict>
+</array>
+</plist>
