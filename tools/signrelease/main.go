@@ -2,12 +2,12 @@
 
 // Command signrelease manages the Ed25519 release signing key:
 //
-//	signrelease keygen -pub release/release.pub -priv <file outside the repo>
+//	signrelease keygen -pub internal/update/release.pub -priv <file outside the repo>
 //	signrelease sign   -in dist/checksums.txt -out dist/checksums.txt.sig   (key: $SMARTDISK_SIGNING_KEY)
-//	signrelease verify -in dist/checksums.txt -sig dist/checksums.txt.sig -pub release/release.pub
+//	signrelease verify -in dist/checksums.txt -sig dist/checksums.txt.sig -pub internal/update/release.pub
 //
 // The private key lives only in the CI secret SMARTDISK_SIGNING_KEY (and an
-// offline backup); the public key is committed in release/release.pub.
+// offline backup); the public key is committed in internal/update/release.pub.
 package main
 
 import (

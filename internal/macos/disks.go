@@ -1,0 +1,242 @@
+// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+
+// Package macos is smartdisk's macOS adapter: disk discovery through
+// diskutil and the IORegistry, native SMART through IOKit, SMART over USB
+// through libusb, and the optional smartctl fallback.
+//
+// Everything that interprets tool output is a pure function tested against
+// recorded (anonymised) output in testdata; only the thin cgo layers in the
+// *_darwin.go files talk to the system.
+package macos
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strings"
+
+	"github.com/hostatlas-app/smartdisk/internal/disk"
+	"github.com/hostatlas-app/smartdisk/internal/plist"
+)
+
+// Runner runs a command and returns its standard output.
+type Runner func(ctx context.Context, name string, args ...string) ([]byte, error)
+
+// Exec is the real Runner. A failing command's error includes its stderr.
+func Exec(ctx context.Context, name string, args ...string) ([]byte, error) {
+	out, err := exec.CommandContext(ctx, name, args...).Output()
+	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && len(ee.Stderr) > 0 {
+			return out, fmt.Errorf("%s: %s", name, strings.TrimSpace(string(ee.Stderr)))
+		}
+		return out, fmt.Errorf("%s: %w", name, err)
+	}
+	return out, nil
+}
+
+// Disks discovers physical disks with diskutil and the IORegistry.
+type Disks struct {
+	Run     Runner
+	usbTree []any // IOUSBHostDevice tree, loaded once
+	usbErr  error
+}
+
+// NewDisks returns a Disks using the real commands.
+func NewDisks() *Disks { return &Disks{Run: Exec} }
+
+func (s *Disks) plist(ctx context.Context, name string, args ...string) (any, error) {
+	out, err := s.Run(ctx, name, args...)
+	if err != nil {
+		return nil, err
+	}
+	return plist.Parse(out)
+}
+
+// WholeDisks returns the "WholeDisks" of `diskutil list -plist physical`.
+func WholeDisks(list plist.Dict) []string {
+	var ids []string
+	for _, v := range list.Array("WholeDisks") {
+		if s, ok := v.(string); ok && disk.IsID(s) {
+			ids = append(ids, s)
+		}
+	}
+	return ids
+}
+
+// List returns all physical whole disks.
+func (s *Disks) List(ctx context.Context) ([]*disk.Disk, error) {
+	v, err := s.plist(ctx, "diskutil", "list", "-plist", "physical")
+	if err != nil {
+		return nil, err
+	}
+	d, _ := v.(plist.Dict)
+	var disks []*disk.Disk
+	for _, id := range WholeDisks(d) {
+		dk, err := s.Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		disks = append(disks, dk)
+	}
+	return disks, nil
+}
+
+// Info is the part of `diskutil info -plist` smartdisk uses.
+type Info struct {
+	Disk    *disk.Disk
+	Parent  string // ParentWholeDisk if it is another disk
+	Virtual bool
+}
+
+// ParseInfo interprets `diskutil info -plist <id>`.
+func ParseInfo(m plist.Dict) (Info, error) {
+	id := m.String("DeviceIdentifier")
+	if !disk.IsID(id) {
+		return Info{}, errors.New("diskutil returned no valid device identifier")
+	}
+	var in Info
+	if p := m.String("ParentWholeDisk"); p != "" && p != id {
+		if !disk.IsID(p) {
+			return Info{}, fmt.Errorf("diskutil returned an invalid parent disk %q", p)
+		}
+		in.Parent = p
+	}
+	in.Virtual = m.String("VirtualOrPhysical") == "Virtual"
+	d := &disk.Disk{
+		ID:          id,
+		Model:       strings.TrimSpace(m.String("MediaName")),
+		Protocol:    m.String("BusProtocol"),
+		SMARTStatus: m.String("SMARTStatus"),
+		Size:        m.Int("TotalSize"),
+		BlockSize:   m.Int("DeviceBlockSize"),
+	}
+	if d.Size <= 0 {
+		d.Size = max(m.Int("Size"), 0)
+	}
+	if d.BlockSize < 512 {
+		d.BlockSize = 512
+	}
+	d.Internal, _ = m.Bool("Internal")
+	if ss, ok := m.Bool("SolidState"); ok {
+		d.SolidState = &ss
+	}
+	in.Disk = d
+	return in, nil
+}
+
+// maxParentHops bounds the ParentWholeDisk chain (partition → whole disk is
+// one hop; a loop in diskutil's answers must not recurse forever).
+const maxParentHops = 4
+
+// Get resolves an identifier (whole disk or partition) to its physical disk.
+func (s *Disks) Get(ctx context.Context, id string) (*disk.Disk, error) {
+	id, err := disk.NormalizeID(id)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for hop := 0; ; hop++ {
+		if seen[id] || hop > maxParentHops {
+			return nil, fmt.Errorf("cannot resolve the physical disk of %s (parent chain loops)", id)
+		}
+		seen[id] = true
+		v, err := s.plist(ctx, "diskutil", "info", "-plist", id)
+		if err != nil {
+			return nil, fmt.Errorf("disk %s not found: %w", id, err)
+		}
+		m, ok := v.(plist.Dict)
+		if !ok {
+			return nil, fmt.Errorf("disk %s not found", id)
+		}
+		in, err := ParseInfo(m)
+		if err != nil {
+			return nil, fmt.Errorf("disk %s: %w", id, err)
+		}
+		if in.Parent != "" {
+			id = in.Parent
+			continue
+		}
+		if in.Virtual {
+			return nil, fmt.Errorf("%s is a virtual disk (e.g. an APFS container or disk image) – "+
+				"please choose the physical disk, see `smartdisk list`", id)
+		}
+		if in.Disk.Protocol == "USB" {
+			in.Disk.USB = s.findUSB(ctx, in.Disk.ID)
+		}
+		return in.Disk, nil
+	}
+}
+
+func (s *Disks) findUSB(ctx context.Context, bsd string) *disk.USB {
+	if s.usbTree == nil && s.usbErr == nil {
+		v, err := s.plist(ctx, "ioreg", "-a", "-r", "-c", "IOUSBHostDevice", "-l", "-w0")
+		s.usbTree, _ = v.([]any)
+		s.usbErr = err
+		if err == nil && s.usbTree == nil {
+			s.usbErr = errors.New("ioreg: unexpected output")
+		}
+	}
+	return FindUSB(s.usbTree, bsd)
+}
+
+// FindUSB returns the USB device that is the nearest IOUSBHostDevice ancestor
+// of the BSD disk in an `ioreg -a -r -c IOUSBHostDevice -l` tree (hubs are
+// IOUSBHostDevices too, so the nearest one is the adapter), or nil.
+func FindUSB(tree []any, bsd string) *disk.USB {
+	for _, n := range tree {
+		if dev := searchUSB(n, nil, bsd, 0); dev != nil {
+			return &disk.USB{
+				Vendor:    strings.TrimSpace(dev.String("USB Vendor Name")),
+				Product:   strings.TrimSpace(dev.String("USB Product Name")),
+				Serial:    strings.TrimSpace(dev.String("USB Serial Number")),
+				VendorID:  u16(dev.Int("idVendor")),
+				ProductID: u16(dev.Int("idProduct")),
+				Speed:     int(dev.Int("Device Speed")),
+			}
+		}
+	}
+	return nil
+}
+
+func u16(v int64) uint16 {
+	if v < 0 || v > 0xFFFF {
+		return 0
+	}
+	return uint16(v)
+}
+
+func searchUSB(node any, dev plist.Dict, bsd string, depth int) plist.Dict {
+	m, ok := node.(plist.Dict)
+	if !ok || depth > plist.MaxDepth {
+		return nil
+	}
+	if m.String("IOObjectClass") == "IOUSBHostDevice" {
+		dev = m
+	}
+	if m.String("BSD Name") == bsd {
+		return dev
+	}
+	for _, c := range m.Array("IORegistryEntryChildren") {
+		if r := searchUSB(c, dev, bsd, depth+1); r != nil {
+			return r
+		}
+	}
+	return nil
+}
+
+// Volumes unmounts and mounts disks with diskutil (sat.Volumes).
+type Volumes struct{ Run Runner }
+
+// Unmount unmounts all volumes of a disk.
+func (v Volumes) Unmount(id string) error {
+	_, err := v.Run(context.Background(), "diskutil", "unmountDisk", id)
+	return err
+}
+
+// Mount mounts the volumes of a disk again.
+func (v Volumes) Mount(id string) error {
+	_, err := v.Run(context.Background(), "diskutil", "mountDisk", id)
+	return err
+}

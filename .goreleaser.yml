@@ -44,7 +44,7 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
-# Ed25519 signature over checksums.txt; the public key is release/release.pub.
+# Ed25519 signature over checksums.txt; the public key is internal/update/release.pub.
 signs:
   - id: checksums
     artifacts: checksum

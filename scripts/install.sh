@@ -18,6 +18,7 @@ VERSION="${SMARTDISK_VERSION:-latest}"
 say() { printf '%s\n' "$*"; }
 fail() { printf 'smartdisk install: %s\n' "$*" >&2; exit 1; }
 
+# shellcheck disable=SC2016 # backticks are part of the ASCII art, not commands
 LOGO='
                                _        _  _       _
   ___  _ __ ___    __ _  _ __ | |_   __| |(_) ___ | | __
@@ -74,8 +75,13 @@ install_binary() { # src
 	elif command -v sudo >/dev/null 2>&1 && { [ -t 0 ] || [ -r /dev/tty ]; }; then
 		dir=/usr/local/bin
 		say "Installing to $dir (sudo may ask for your password)…"
+		# </dev/tty only gives sudo a terminal for the password prompt (stdin is
+		# the script itself under `curl | sh`); the redirects need no privileges.
+		# shellcheck disable=SC2024
 		sudo mkdir -p "$dir" </dev/tty
+		# shellcheck disable=SC2024
 		sudo mv "$1" "$dir/smartdisk" </dev/tty
+		# shellcheck disable=SC2024
 		sudo chown root:wheel "$dir/smartdisk" </dev/tty 2>/dev/null || true
 	else
 		dir="$HOME/.local/bin"

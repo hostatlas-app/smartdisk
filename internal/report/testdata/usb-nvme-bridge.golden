@@ -1,0 +1,14 @@
+━━ disk4 · RTL9210B-CG ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Health                  ● UNKNOWN
+  Model                   RTL9210B-CG
+  USB device              Realtek RTL9210B-CG  [0bda:9210]
+  Serial number           012345678966
+  Capacity                1.0 TB  (1,000,204,886,016 bytes)
+  Type                    SSD
+  Interface               USB 3 (10 Gbit/s) · external
+
+  SMART                   SMART data not available
+                          macOS does not pass SMART commands through to USB drives.
+                          Not readable over USB: USB-to-NVMe adapter (Realtek RTL9210) – not supported yet
+                          Check the surface:  sudo smartdisk test disk4
+

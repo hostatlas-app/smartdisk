@@ -1,0 +1,9 @@
+{
+  "comment": "Shared test vectors for the drive ID. Checked by internal/driveid (Go) and cloud/test (Worker). The first two were produced by the deployed Worker.",
+  "vectors": [
+    { "model": "WDC WD120EDBZ-11B1HA0", "serial": "TESTSER1", "id": "HD-NPFPB-VCAXQ" },
+    { "model": "  wdc  wd120edbz-11b1ha0 ", "serial": "testser1", "id": "HD-NPFPB-VCAXQ" },
+    { "model": "APPLE SSD AP0512Z", "serial": "0ba022bba1d93e21", "id": "HD-JJ22R-CCQMN" },
+    { "model": "WDC WD120EDBZ-11B1HA0", "serial": "5QG65M7F", "id": "HD-CVSBR-38SFH" }
+  ]
+}

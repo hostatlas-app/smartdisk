@@ -1,0 +1,21 @@
+━━ disk0 · APPLE SSD AP0512Z ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Health                  ● GOOD  (life remaining 97 %)
+  Model                   APPLE SSD AP0512Z
+  Serial number           TESTSERIAL0001
+  Drive ID                HD-JKV4M-6TW57
+  Firmware                591
+  Capacity                500.3 GB  (500,277,792,768 bytes)
+  Type                    SSD
+  Interface               Apple Fabric · internal
+  Temperature             38 °C
+  Power-on hours          3,011 h  (≈ 125 days)
+  Power cycles            217
+  Usage                   ≈ 13.9 h per power-on – regular desktop or external-drive use
+  Thermal history         0 min above warning, 0 min above critical temperature
+  Total read              214.4 TB
+  Total written           98.7 TB
+  Available spare         100 %  (threshold 99 %)
+  Unsafe shutdowns        29
+  Media errors            0
+  Data source             smartctl
+

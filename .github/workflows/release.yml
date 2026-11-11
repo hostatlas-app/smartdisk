@@ -39,7 +39,9 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          # Latest 1.27 patch release (security fixes); go.mod only sets the minimum.
+          go-version: "1.27.x"
+          check-latest: true
 
       - name: Test
         run: go vet ./... && go test ./...
@@ -59,7 +61,7 @@ jobs:
       - name: Verify signature with the committed public key
         run: |
           tag="${GITHUB_REF_NAME}"
-          go run ./tools/signrelease verify -pub release/release.pub \
+          go run ./tools/signrelease verify -pub internal/update/release.pub \
             -in "dist/publish/$tag/checksums.txt" -sig "dist/publish/$tag/checksums.txt.sig"
 
       - name: Smoke-test the binary

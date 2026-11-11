@@ -1,0 +1,42 @@
+━━ disk12 · WDC WD120EDBZ-11B1HA0 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Health                  ● GOOD
+  Model                   WDC WD120EDBZ-11B1HA0
+  Model family            Western Digital Ultrastar (He10/12)
+  Serial number           TESTSERIAL01
+  Drive ID                HD-D53JH-0HPX3
+  Firmware                85.00A85
+  USB device              Western Digital Elements 25A3  [1058:25a3]
+  Capacity                12.0 TB  (12,000,138,625,024 bytes)
+  Type                    HDD, 7,200 rpm, 3.5"
+  Interface               USB 3 (5 Gbit/s) · SATA (current 6.0 Gb/s) · external
+  Temperature             37 °C
+  Power-on hours          4,505 h  (≈ 188 days)
+  Power cycles            919
+  Usage                   ≈ 4.9 h per power-on – regular desktop or external-drive use
+  Hours cross-check       ✓ consistent – SMART 4,505 h · device statistics 4,505 h
+  Lifetime temperature    highest 54 °C (lowest 18 °C), rated max 65 °C
+  Total read              334.3 GB
+  Total written           13.1 TB
+  Last self-test          Short offline – Completed without error (at 4,505 h)
+  Data source             USB (ATA PASS-THROUGH)
+
+     ID  Attribute                    Value Worst Thresh  Raw value
+     01  Raw_Read_Error_Rate            100   100     16  0
+     02  Throughput_Performance         126   126     54  116
+     03  Spin_Up_Time                   159   159     24  412 (avg 413)
+     04  Start_Stop_Count               100   100      0  919
+  ●  05  Reallocated_Sector_Ct          100   100      5  0
+     07  Seek_Error_Rate                100   100     67  0
+     08  Seek_Time_Performance          128   128     20  18
+  ●  09  Power_On_Hours                 100   100      0  4505
+     0A  Spin_Retry_Count               100   100     60  0
+     0C  Power_Cycle_Count              100   100      0  919
+     16  Helium_Level                   100   100     25  100
+     C0  Power-Off_Retract_Count        100   100      0  1083
+     C1  Load_Cycle_Count               100   100      0  1083
+     C2  Temperature_Celsius            175   175      0  37 (Min/Max 18/54)
+     C4  Reallocated_Event_Count        100   100      0  0
+  ●  C5  Current_Pending_Sector         100   100      0  0
+  ●  C6  Offline_Uncorrectable          100   100      0  0
+     C7  UDMA_CRC_Error_Count           200   200      0  0
+

@@ -1,0 +1,5 @@
+DEVICE   SIZE       TYPE CONNECTION                     SMART (OS)      MODEL
+disk0    500.3 GB   SSD  Apple Fabric · internal        ok              APPLE SSD AP0512Z
+disk1    12.0 TB    HDD  SATA · internal                ok              WDC WD120EDBZ-11B1HA0
+disk12   12.0 TB    –    USB 3 (5 Gbit/s) · external    not available   Western Digital Elements 25A3
+disk4    1.0 TB     SSD  USB 3 (10 Gbit/s) · external   not available   Realtek RTL9210B-CG

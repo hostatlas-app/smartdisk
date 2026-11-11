@@ -3,7 +3,7 @@
 A fast disk health check for the macOS terminal, in the spirit of CrystalDiskInfo:
 health verdict (GOOD / CAUTION / BAD), power-on hours, temperature, SMART attributes,
 a surface read test, PDF reports, SMART for USB hard disks (which macOS normally does not
-allow) – and the HostAtlas disk cloud, which stores reports unmodified under a unique ID.
+allow) – and the HostAtlas SmartDisk Cloud, which stores reports unmodified under a unique ID.
 
 Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
@@ -19,7 +19,7 @@ Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
   the drive's own short/extended self-test.
 - **CrystalDiskInfo-style rating** – GOOD / CAUTION / BAD with reasons, power-on hours, temperature
   history, SMR/CMR, usage profile, known firmware issues, full attribute table.
-- **Reports** – colour terminal output, PDF export, and the open **HostAtlas disk cloud**: every
+- **Reports** – colour terminal output, PDF export, and the open **HostAtlas SmartDisk Cloud**: every
   check gets a shareable report ID, every drive a stable drive ID with its full history.
 
 ## Install
@@ -116,7 +116,7 @@ Without smartmontools, smartdisk uses a built-in table of the common SMART attri
 
 ```bash
 go build -o smartdisk .
-go test .
+go test ./...
 ```
 
 Optionally put it on your `PATH`:
@@ -141,7 +141,7 @@ sudo cp smartdisk /usr/local/bin/
 | `smartdisk pdf` | Export the report as a PDF (disk list, or `smartdisk pdf disk0 disk12`) |
 | `sudo smartdisk pdf -usb` | PDF including SMART of USB disks read over USB |
 | `smartdisk pdf -cloud` | PDF whose reports are also stored in the cloud; the report ID is printed in the PDF |
-| `smartdisk upload` | Store reports in the HostAtlas disk cloud (`-usb` for USB disks, `-y` skips the prompt) |
+| `smartdisk upload` | Store reports in the HostAtlas SmartDisk Cloud (`-usb` for USB disks, `-y` skips the prompt) |
 | `smartdisk lookup HA-XXXXX-XXXXX` | Show a stored report |
 | `smartdisk lookup HD-XXXXX-XXXXX` | Show the report history of a drive (by drive ID) |
 | `smartdisk lookup "<model>" <serial>` | Show the report history of a drive (by model and serial) |
@@ -164,9 +164,9 @@ Options for `pdf`: `-o file.pdf` (default `smartdisk-report-<host>-<date>.pdf` i
 Without a disk argument, smartdisk shows an interactive list. If the output is redirected
 (pipe, script), `smartdisk` prints the report for all disks instead.
 
-## HostAtlas disk cloud
+## HostAtlas SmartDisk Cloud
 
-Reports can be stored in the HostAtlas disk cloud – an **open database** at
+Reports can be stored in the HostAtlas SmartDisk Cloud – an **open database** at
 <https://smartdisk.cloud> – for example to document the condition of a
 drive before selling or after buying it. Anyone can look up a report or a drive there.
 
@@ -217,7 +217,7 @@ runner:
 
 1. tests, then GoReleaser builds `smartdisk-darwin-amd64` and `smartdisk-darwin-arm64` (cgo),
 2. `checksums.txt` is signed with Ed25519 (`tools/signrelease`, key in the secret
-   `SMARTDISK_SIGNING_KEY`, public key in [release/release.pub](release/release.pub)),
+   `SMARTDISK_SIGNING_KEY`, public key in [internal/update/release.pub](internal/update/release.pub)),
 3. `tools/releaselayout` assembles the bucket layout, the signature is verified and the binaries
    are smoke-tested,
 4. `scripts/publish-r2.sh` uploads to the R2 bucket `smartdisk-releases`
@@ -243,7 +243,7 @@ Verify a download yourself:
 ```bash
 curl -fsSLO https://releases.smartdisk.io/latest/checksums.txt
 curl -fsSLO https://releases.smartdisk.io/latest/checksums.txt.sig
-go run ./tools/signrelease verify -pub release/release.pub -in checksums.txt -sig checksums.txt.sig
+go run ./tools/signrelease verify -pub internal/update/release.pub -in checksums.txt -sig checksums.txt.sig
 ```
 
 Local dry run: `goreleaser release --snapshot --clean` (needs `SMARTDISK_SIGNING_KEY`), then
@@ -333,34 +333,39 @@ ASMedia ASM2362) – these need vendor-specific commands.
 
 ## Source layout
 
-| File | Contents |
+`main.go` only wires the real system into `internal/cli`; everything else lives in small,
+separately tested packages under `internal/`:
+
+| Package | Contents |
 |---|---|
-| `main.go` | Commands and dispatch |
-| `about.go` | `--info`: version, system and component status |
-| `install.go` | `install`: optional helpers via Homebrew |
-| `disks.go` | Disk discovery via `diskutil`, USB details via `ioreg` |
-| `plist.go` | Small XML plist parser (no external dependencies) |
-| `smart.go` | Data model, choice of data source, smartctl fallback |
-| `iokit_smart_darwin.go` | Native SMART query through IOKit (NVMe and SATA) |
-| `health.go` | GOOD / CAUTION / BAD rating |
-| `report.go` | Terminal output |
-| `picker.go` | Interactive disk selection |
-| `readtest.go` | Read test on `/dev/rdiskN` |
-| `selftest.go` | Drive self-tests (start, progress, result) |
-| `atalogs.go` | ATA Device Statistics and Seagate FARM log |
-| `usbsat.go` | SMART over USB: Bulk-Only, ATA PASS-THROUGH, decoding |
-| `libusb_darwin.go` | libusb binding (loaded with `dlopen` at runtime) |
-| `drivedb.go` | Reads attribute definitions from smartmontools' `drivedb.h` |
-| `pdf.go` | PDF export with a small built-in PDF writer |
-| `cloud.go` | Cloud upload, lookup and report payload |
-| `cloud/` | Cloudflare Worker backend of the disk cloud |
-| `update.go` | `smartdisk update` and the daily update hint |
+| `cli` | Commands, dispatch, interactive picker, prompts (platform, cloud and clock injected) |
+| `macos` | `diskutil`/`ioreg` parsing, IOKit SMART (cgo), libusb binding (`dlopen`), smartctl fallback |
+| `sat` | SMART over USB: Bulk-Only Transport and ATA PASS-THROUGH (16); `sat/sattest` emulates an adapter |
+| `ata` | IDENTIFY, SMART data/threshold/log decoding, Device Statistics, Seagate FARM |
+| `nvme` | NVMe identify and health log decoding |
+| `smart` | Common data model (smartctl's JSON layout) |
+| `drivedb` | Attribute definitions and USB bridge types from smartmontools' `drivedb.h` |
+| `health` | GOOD / CAUTION / BAD rating and cross-checks |
+| `report` | Terminal output (golden-file tested) |
+| `readtest` | Read-test engine on `io.ReaderAt` with an injected clock |
+| `selftest` | Drive self-tests: start, progress, abort, result |
+| `pdf` | Small built-in PDF writer |
+| `cloud` | Cloud payload, upload, lookup |
+| `driveid` | Stable drive IDs (shared test vectors with the Worker) |
+| `update` | `smartdisk update` (signature-verified) and the daily update hint |
+| `disk`, `plist`, `term` | Disk model, XML plist parser, terminal helpers |
+
+| Path | Contents |
+|---|---|
+| `cloud/` | Cloudflare Worker backend of the HostAtlas SmartDisk Cloud |
 | `tools/signrelease` | Ed25519 key generation, signing and verification of release checksums |
 | `tools/releaselayout` | Builds the release bucket layout and `version.json` |
 | `scripts/` | `install.sh` and the R2 upload script |
 | `.goreleaser.yml`, `.github/workflows/` | Release build and CI |
 
-Run the tests with `go test .`.
+Run the tests with `go test ./...`. [TESTING.md](TESTING.md) describes the automated checks
+(lint, race detector, coverage gate, fuzzing, Worker tests) and the hardware checklist used
+before each release.
 
 ## Third-party software
 

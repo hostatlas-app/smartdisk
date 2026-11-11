@@ -1,0 +1,357 @@
+// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+
+package sat_test
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hostatlas-app/smartdisk/internal/ata"
+	"github.com/hostatlas-app/smartdisk/internal/disk"
+	"github.com/hostatlas-app/smartdisk/internal/drivedb"
+	"github.com/hostatlas-app/smartdisk/internal/sat"
+	"github.com/hostatlas-app/smartdisk/internal/sat/sattest"
+)
+
+func nolog(string, ...any) {}
+
+// ---- tests ---------------------------------------------------------------------
+
+func TestReadSectorsElements(t *testing.T) {
+	a := sattest.New(t)
+	var logs []string
+	s, err := a.Device().ReadSectors(drivedb.New(""), func(f string, v ...any) { logs = append(logs, fmt.Sprintf(f, v...)) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, got := range map[string][]byte{
+		ata.RawIdentify: s.Identify, ata.RawSmartData: s.SmartData, ata.RawThresholds: s.Thresholds,
+		ata.RawSelfTestLog: s.SelfTestLog, ata.RawErrorLog: s.ErrorLog,
+	} {
+		if !bytes.Equal(got, a.Sectors[name]) {
+			t.Errorf("%s differs", name)
+		}
+	}
+	for _, p := range []int{0, 1, 3, 4, 5, 7} {
+		if want, ok := a.Sectors[ata.DevStatKey(p)]; ok && !bytes.Equal(s.Logs[ata.DevStatKey(p)], want) {
+			t.Errorf("devstat page %d differs", p)
+		}
+	}
+	d, err := ata.Decode(s, drivedb.New(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.PowerOnTime == nil || d.PowerOnTime.Hours != 4505 || d.DevStats == nil {
+		t.Errorf("decoded %+v, devstats %+v", d.PowerOnTime, d.DevStats)
+	}
+	if len(logs) != 3 {
+		t.Errorf("progress lines %q", logs)
+	}
+	if a.Resets != 0 {
+		t.Errorf("%d resets on a clean run", a.Resets)
+	}
+}
+
+func TestReadSectorsOptionalParts(t *testing.T) {
+	a := sattest.New(t)
+	a.Reject = func(cdb []byte) bool {
+		return cdb[0] == 0x85 && (cdb[4] == ata.SMARTReadThresholds || cdb[4] == ata.SMARTReadLog || cdb[14] == ata.CmdReadLogExt)
+	}
+	s, err := a.Device().ReadSectors(drivedb.New(""), nolog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Thresholds != nil || s.SelfTestLog != nil || s.ErrorLog != nil || len(s.Logs) != 0 {
+		t.Errorf("optional parts should be empty: %+v", s)
+	}
+	if s.SmartData == nil {
+		t.Error("SMART data missing")
+	}
+}
+
+func TestReadSectorsBadThresholdChecksum(t *testing.T) {
+	a := sattest.New(t)
+	a.Sectors[ata.RawThresholds] = append([]byte(nil), a.Sectors[ata.RawThresholds]...)
+	a.Sectors[ata.RawThresholds][100]++
+	s, err := a.Device().ReadSectors(drivedb.New(""), nolog)
+	if err != nil || s.Thresholds != nil {
+		t.Errorf("corrupt thresholds kept: %v", err)
+	}
+}
+
+func TestReadSectorsFailures(t *testing.T) {
+	setWord := func(b []byte, w int, v uint16) []byte {
+		b = append([]byte(nil), b...)
+		binary.LittleEndian.PutUint16(b[w*2:], v)
+		fixChecksum(b)
+		return b
+	}
+	cases := []struct {
+		name     string
+		mutate   func(a *sattest.Adapter)
+		want     string
+		identity bool // identify data returned with the error
+	}{
+		{"no pass-through", func(a *sattest.Adapter) { a.Reject = func([]byte) bool { return true } }, "does not support ATA PASS-THROUGH", false},
+		{"corrupt identify", func(a *sattest.Adapter) {
+			b := append([]byte(nil), a.Sectors[ata.RawIdentify]...)
+			b[20]++
+			a.Sectors[ata.RawIdentify] = b
+		}, "identify data", false},
+		{"smart unsupported", func(a *sattest.Adapter) { a.Sectors[ata.RawIdentify] = setWord(a.Sectors[ata.RawIdentify], 82, 0) }, "does not support SMART", true},
+		{"smart disabled", func(a *sattest.Adapter) { a.Sectors[ata.RawIdentify] = setWord(a.Sectors[ata.RawIdentify], 85, 0) }, "SMART is disabled", true},
+		{"read data rejected", func(a *sattest.Adapter) {
+			a.Reject = func(cdb []byte) bool { return cdb[0] == 0x85 && cdb[4] == ata.SMARTReadData && cdb[14] == ata.CmdSMART }
+		}, "SMART READ DATA", true},
+		{"corrupt smart data", func(a *sattest.Adapter) {
+			b := append([]byte(nil), a.Sectors[ata.RawSmartData]...)
+			b[10]++
+			a.Sectors[ata.RawSmartData] = b
+		}, "checksum", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			a := sattest.New(t)
+			c.mutate(a)
+			s, err := a.Device().ReadSectors(drivedb.New(""), nolog)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("err = %v, want %q", err, c.want)
+			}
+			if (s.Identify != nil) != c.identity {
+				t.Errorf("identify returned = %v", s.Identify != nil)
+			}
+		})
+	}
+}
+
+func fixChecksum(b []byte) {
+	var sum byte
+	for _, c := range b[:511] {
+		sum += c
+	}
+	b[511] = -sum
+}
+
+func TestRejectedCommandCarriesSense(t *testing.T) {
+	a := sattest.New(t)
+	a.Reject = func(cdb []byte) bool { return cdb[0] == 0x85 }
+	_, err := a.Device().SMARTIn(ata.SMARTReadData, 0)
+	if !errors.Is(err, sat.ErrCommandFailed) || !strings.Contains(err.Error(), "Sense 5/24/00") {
+		t.Errorf("err = %v", err)
+	}
+	err = a.Device().StartSelfTest(ata.SelfTestShort)
+	if !errors.Is(err, sat.ErrCommandFailed) || !strings.Contains(err.Error(), "Sense 5/24/00") {
+		t.Errorf("non-data err = %v", err)
+	}
+}
+
+func TestStartSelfTest(t *testing.T) {
+	a := sattest.New(t)
+	dev := a.Device()
+	for _, sub := range []byte{ata.SelfTestShort, ata.SelfTestExtended, ata.SelfTestAbort} {
+		if err := dev.StartSelfTest(sub); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !bytes.Equal(a.SelfTests, []byte{1, 2, 0x7F}) {
+		t.Errorf("self-tests %v", a.SelfTests)
+	}
+	last := a.CDBs[len(a.CDBs)-1]
+	if last[2] != 0 {
+		t.Errorf("non-data command must not request a transfer: % x", last)
+	}
+}
+
+func TestPassThroughCDBs(t *testing.T) {
+	in := sat.PassThroughIn(sat.TaskFile{ata.CmdSMART, ata.SMARTReadLog, ata.LogSelfTest, ata.SMARTLBAMid, ata.SMARTLBAHigh}, 1)
+	want := []byte{0x85, 0x08, 0x0E, 0, 0xD5, 0, 1, 0, 0x06, 0, 0x4F, 0, 0xC2, 0, 0xB0, 0}
+	if !bytes.Equal(in, want) {
+		t.Errorf("data-in CDB\n got % x\nwant % x", in, want)
+	}
+	ext := sat.PassThroughReadLogExt(ata.LogSeagateFARM, 0x0102, 0x0304)
+	want = []byte{0x85, 0x09, 0x0E, 0, 0, 0x03, 0x04, 0, 0xA6, 0x01, 0x02, 0, 0, 0, 0x2F, 0}
+	if !bytes.Equal(ext, want) {
+		t.Errorf("READ LOG EXT CDB\n got % x\nwant % x", ext, want)
+	}
+	nd := sat.PassThroughNonData(sat.TaskFile{ata.CmdSMART, ata.SMARTExecOffline, 2, ata.SMARTLBAMid, ata.SMARTLBAHigh})
+	want = []byte{0x85, 0x06, 0, 0, 0xD4, 0, 0, 0, 2, 0, 0x4F, 0, 0xC2, 0, 0xB0, 0}
+	if !bytes.Equal(nd, want) {
+		t.Errorf("non-data CDB\n got % x\nwant % x", nd, want)
+	}
+}
+
+func TestCommandTagsIncrease(t *testing.T) {
+	a := sattest.New(t)
+	dev := a.Device()
+	for i := 0; i < 3; i++ {
+		if _, err := dev.SMARTIn(ata.SMARTReadData, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(a.Tags) != 3 || a.Tags[0] != 1 || a.Tags[2] != 3 {
+		t.Errorf("tags %v", a.Tags)
+	}
+}
+
+func TestCommandRecovery(t *testing.T) {
+	cases := []struct {
+		name    string
+		mutate  func(a *sattest.Adapter)
+		wantErr string // "" = success
+		resets  int
+		clears  int
+	}{
+		{"data stall is cleared, CSW read, missing data reported", func(a *sattest.Adapter) { a.StallData = true }, "less data", 0, 1},
+		{"short data phase", func(a *sattest.Adapter) { a.ShortData = true }, "100 of 512", 0, 0},
+		{"CSW stall is cleared and retried", func(a *sattest.Adapter) { a.StallCSW = true }, "", 0, 1},
+		{"wrong tag", func(a *sattest.Adapter) { a.BadTag = true }, "CSW", 1, 2},
+		{"short CSW", func(a *sattest.Adapter) { a.ShortCSW = true }, "CSW", 1, 2},
+		{"phase error", func(a *sattest.Adapter) { a.PhaseError = true }, "phase error", 1, 2},
+		{"CBW fails", func(a *sattest.Adapter) { a.OutErr = errors.New("io") }, "io", 1, 2},
+		{"data phase fails", func(a *sattest.Adapter) { a.InErr = errors.New("timeout") }, "timeout", 1, 2},
+		{"CSW fails", func(a *sattest.Adapter) { a.CSWErr = errors.New("no device") }, "no device", 1, 2},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			a := sattest.New(t)
+			c.mutate(a)
+			data, err := a.Device().SMARTIn(ata.SMARTReadData, 0)
+			switch {
+			case c.wantErr == "" && err != nil:
+				t.Fatalf("err = %v", err)
+			case c.wantErr == "" && !bytes.Equal(data, a.Sectors[ata.RawSmartData]):
+				t.Error("data differs")
+			case c.wantErr != "" && (err == nil || !strings.Contains(err.Error(), c.wantErr)):
+				t.Fatalf("err = %v, want %q", err, c.wantErr)
+			}
+			if a.Resets != c.resets || len(a.Clears) != c.clears {
+				t.Errorf("resets %d clears %v; want %d, %d", a.Resets, a.Clears, c.resets, c.clears)
+			}
+		})
+	}
+}
+
+func TestCommandArguments(t *testing.T) {
+	dev := sattest.New(t).Device()
+	if err := dev.Command(nil, nil, time.Second); err == nil {
+		t.Error("empty CDB accepted")
+	}
+	if err := dev.Command(make([]byte, 16), make([]byte, sat.MaxTransfer+1), time.Second); err == nil {
+		t.Error("transfer above MaxTransfer accepted")
+	}
+	if err := dev.Command(make([]byte, 17), nil, time.Second); err == nil {
+		t.Error("17-byte CDB accepted")
+	}
+	if _, err := dev.ATAIn(sat.TaskFile{}, 0, time.Second); err == nil {
+		t.Error("zero sectors accepted")
+	}
+	if _, err := dev.ATAIn(sat.TaskFile{}, 256, time.Second); err == nil {
+		t.Error("256 sectors accepted (count is 8 bits)")
+	}
+	if _, err := dev.ReadLogExt(0, 0, 0); err == nil {
+		t.Error("zero log sectors accepted")
+	}
+	if _, err := dev.ReadLogExt(0, 0, 0x10000); err == nil {
+		t.Error("too many log sectors accepted")
+	}
+}
+
+func TestFormatSense(t *testing.T) {
+	cases := map[string][]byte{
+		"Sense 5/24/00": {0x70, 0, 0x05, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0x24, 0x00},
+		"Sense 3/11/04": {0x72, 0x03, 0x11, 0x04},
+		"":              {0x70, 0, 5},
+	}
+	for want, b := range cases {
+		if got := sat.FormatSense(b); got != want {
+			t.Errorf("sat.FormatSense(% x) = %q, want %q", b, got, want)
+		}
+	}
+	if sat.FormatSense([]byte{0x7F, 1, 2, 3, 4}) != "" || sat.FormatSense(nil) != "" {
+		t.Error("unknown format decoded")
+	}
+}
+
+func TestSenseUnavailable(t *testing.T) {
+	a := sattest.New(t)
+	a.Reject = func([]byte) bool { return true } // REQUEST SENSE is rejected too
+	_, err := a.Device().SMARTIn(ata.SMARTReadData, 0)
+	if !errors.Is(err, sat.ErrCommandFailed) || strings.Contains(err.Error(), "Sense") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestFindBOTInterface(t *testing.T) {
+	cfgHdr := []byte{9, 2, 0, 0, 2, 1, 0, 0x80, 50}
+	uasAlt := sattest.Concat(
+		[]byte{9, 4, 0, 1, 4, 8, 6, 0x62, 0}, // alt 1: UAS
+		[]byte{7, 5, 0x83, 2, 0, 2, 0},
+		[]byte{7, 5, 0x04, 2, 0, 2, 0},
+	)
+	hid := sattest.Concat([]byte{9, 4, 0, 0, 1, 3, 0, 0, 0}, []byte{7, 5, 0x85, 3, 8, 0, 10})
+	cases := []struct {
+		name string
+		cfg  []byte
+		want sat.Interface
+		err  error
+	}{
+		{"plain BOT", sattest.BOTConfig(), sat.Interface{0, sattest.EpIn, sattest.EpOut}, nil},
+		{"BOT with UAS alternate", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 2, 8, 6, 0x50, 0}, []byte{7, 5, 0x81, 2, 0, 2, 0}, []byte{7, 5, 0x02, 2, 0, 2, 0}, uasAlt), sat.Interface{0, 0x81, 0x02}, nil},
+		{"BOT on interface 1 after HID", sattest.Concat(cfgHdr, hid, []byte{9, 4, 1, 0, 2, 8, 6, 0x50, 0}, []byte{7, 5, 0x86, 2, 0, 2, 0}, []byte{7, 5, 0x07, 2, 0, 2, 0}), sat.Interface{1, 0x86, 0x07}, nil},
+		{"interrupt endpoints ignored", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 3, 8, 6, 0x50, 0}, []byte{7, 5, 0x83, 3, 8, 0, 1}, []byte{7, 5, 0x81, 2, 0, 2, 0}, []byte{7, 5, 0x02, 2, 0, 2, 0}), sat.Interface{0, 0x81, 0x02}, nil},
+		{"UAS only", sattest.Concat(cfgHdr, uasAlt), sat.Interface{}, sat.ErrUASOnly},
+		{"no mass storage", sattest.Concat(cfgHdr, hid), sat.Interface{}, sat.ErrNoBOT},
+		{"BOT without OUT endpoint", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 1, 8, 6, 0x50, 0}, []byte{7, 5, 0x81, 2, 0, 2, 0}), sat.Interface{}, sat.ErrNoBOT},
+		{"endpoints do not mix across interfaces", sattest.Concat(cfgHdr,
+			[]byte{9, 4, 0, 0, 1, 8, 6, 0x50, 0}, []byte{7, 5, 0x81, 2, 0, 2, 0},
+			[]byte{9, 4, 1, 0, 1, 8, 6, 0x50, 0}, []byte{7, 5, 0x02, 2, 0, 2, 0}), sat.Interface{}, sat.ErrNoBOT},
+		{"truncated descriptor", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 2, 8, 6, 0x50, 0}, []byte{7, 5, 0x81}), sat.Interface{}, sat.ErrNoBOT},
+		{"zero length stops parsing", sattest.Concat(cfgHdr, []byte{0, 4}, []byte{9, 4, 0, 0, 2, 8, 6, 0x50, 0}), sat.Interface{}, sat.ErrNoBOT},
+		{"empty", nil, sat.Interface{}, sat.ErrNoBOT},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := sat.FindBOTInterface(c.cfg)
+			if !errors.Is(err, c.err) || got != c.want {
+				t.Errorf("got %+v, %v; want %+v, %v", got, err, c.want, c.err)
+			}
+		})
+	}
+}
+
+func FuzzFindBOTInterface(f *testing.F) {
+	f.Add(sattest.BOTConfig())
+	f.Fuzz(func(t *testing.T, cfg []byte) {
+		iface, err := sat.FindBOTInterface(cfg)
+		if err == nil && (iface.In&0x80 == 0 || iface.Out&0x80 != 0) {
+			t.Errorf("bad endpoints %+v", iface)
+		}
+	})
+}
+
+func TestUnsupported(t *testing.T) {
+	db := drivedb.New("")
+	if got := sat.Unsupported(nil, db); got != "not a USB disk" {
+		t.Errorf("nil: %q", got)
+	}
+	if got := sat.Unsupported(&disk.USB{VendorID: 0x0bda, ProductID: 0x9210}, db); !strings.Contains(got, "Realtek RTL9210") {
+		t.Errorf("Realtek: %q", got)
+	}
+	if got := sat.Unsupported(&disk.USB{VendorID: 0x1058, ProductID: 0x25a3}, db); got != "" {
+		t.Errorf("WD Elements: %q", got)
+	}
+	// A drivedb entry marked as SAT wins over the fallback list.
+	db = drivedb.New(`{ "USB: Some SATA box; JMicron", "0x152d:0x0583", "", "", "-d sat" },`)
+	if got := sat.Unsupported(&disk.USB{VendorID: 0x152d, ProductID: 0x0583}, db); got != "" {
+		t.Errorf("SAT entry: %q", got)
+	}
+	db = drivedb.New(`{ "USB: ; ", "0x1234:0x5678", "", "", "-d sntjmicron" },`)
+	if got := sat.Unsupported(&disk.USB{VendorID: 0x1234, ProductID: 0x5678}, db); !strings.Contains(got, "1234:5678") {
+		t.Errorf("unnamed bridge: %q", got)
+	}
+}
