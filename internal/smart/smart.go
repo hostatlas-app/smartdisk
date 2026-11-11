@@ -23,18 +23,21 @@ type Data struct {
 	// DBWarning is the drive database's known-issue text for this model/firmware.
 	DBWarning string `json:"-"`
 
-	Smartctl           SmartctlInfo   `json:"smartctl"`
-	Device             DeviceInfo     `json:"device"`
-	ModelFamily        string         `json:"model_family"`
-	ModelName          string         `json:"model_name"`
-	SerialNumber       string         `json:"serial_number"`
-	FirmwareVersion    string         `json:"firmware_version"`
-	UserCapacity       Capacity       `json:"user_capacity"`
-	LogicalBlockSize   int            `json:"logical_block_size"`
-	NvmeTotalCapacity  int64          `json:"nvme_total_capacity"`
-	RotationRate       *int           `json:"rotation_rate"` // 0 = SSD, nil = unknown
-	FormFactor         Named          `json:"form_factor"`
-	SataVersion        Text           `json:"sata_version"`
+	Smartctl          SmartctlInfo `json:"smartctl"`
+	Device            DeviceInfo   `json:"device"`
+	ModelFamily       string       `json:"model_family"`
+	ModelName         string       `json:"model_name"`
+	SerialNumber      string       `json:"serial_number"`
+	FirmwareVersion   string       `json:"firmware_version"`
+	UserCapacity      Capacity     `json:"user_capacity"`
+	LogicalBlockSize  int          `json:"logical_block_size"`
+	NvmeTotalCapacity int64        `json:"nvme_total_capacity"`
+	RotationRate      *int         `json:"rotation_rate"` // 0 = SSD, nil = unknown
+	FormFactor        Named        `json:"form_factor"`
+	SataVersion       Text         `json:"sata_version"`
+	AtaVersion        Text         `json:"ata_version"`
+	// Features are the ATA features the drive supports (from IDENTIFY DEVICE).
+	Features           []Feature      `json:"-"`
 	InterfaceSpeed     InterfaceSpeed `json:"interface_speed"`
 	SmartStatus        *Status        `json:"smart_status"`
 	Temperature        *Temperature   `json:"temperature"`
@@ -81,6 +84,13 @@ type Named struct {
 // Text is a {"string": …} object.
 type Text struct {
 	String string `json:"string"`
+}
+
+// Feature is an optional ATA feature the drive supports. Enabled is nil when
+// the drive does not report whether it is switched on.
+type Feature struct {
+	Name    string
+	Enabled *bool
 }
 
 // InterfaceSpeed is the maximum and negotiated link speed.

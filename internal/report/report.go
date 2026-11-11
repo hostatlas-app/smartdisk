@@ -203,6 +203,29 @@ func (p Printer) identity(d *disk.Disk, s *smart.Data) {
 		}
 	}
 	p.Row("Interface", iface+" · "+d.Location())
+	if s == nil {
+		return
+	}
+	if s.AtaVersion.String != "" {
+		p.Row("Standard", s.AtaVersion.String)
+	}
+	if len(s.Features) > 0 {
+		p.Row("Features", FeatureList(s.Features))
+	}
+}
+
+// FeatureList writes the supported features, marking those switched off:
+// "S.M.A.R.T., NCQ, APM (off)".
+func FeatureList(fs []smart.Feature) string {
+	names := make([]string, 0, len(fs))
+	for _, f := range fs {
+		if f.Enabled != nil && !*f.Enabled {
+			names = append(names, f.Name+" (off)")
+		} else {
+			names = append(names, f.Name)
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 func (p Printer) noSMART(in Input) {

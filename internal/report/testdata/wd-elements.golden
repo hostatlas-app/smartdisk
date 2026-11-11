@@ -8,7 +8,9 @@
   USB device              Western Digital Elements 25A3  [1058:25a3]
   Capacity                12.0 TB  (12,000,138,625,024 bytes)
   Type                    HDD, 7,200 rpm, 3.5"
-  Interface               USB 3 (5 Gbit/s) · SATA (current 6.0 Gb/s) · external
+  Interface               USB 3 (5 Gbit/s) · SATA 3.2 (current 6.0 Gb/s) · external
+  Standard                ACS-2
+  Features                S.M.A.R.T., 48-bit LBA, APM (off), NCQ, Write cache, Read look-ahead
   Temperature             37 °C
   Power-on hours          4,505 h  (≈ 188 days)
   Power cycles            919
