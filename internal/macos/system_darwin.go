@@ -111,7 +111,7 @@ func (s *System) Components(db *drivedb.DB) []cli.Component {
 		cs = append(cs, cli.Component{Name: "Drive database", Status: "built-in table only", Detail: "optional – smartdisk install smartmontools"})
 	}
 
-	if p := FirstExisting(LibusbPaths); p != "" {
+	if p := FirstExisting(LibusbCandidates(engineExecutable())); p != "" {
 		detail := p
 		if v := CellarVersion(p); v != "" {
 			detail += "  (" + v + ")"

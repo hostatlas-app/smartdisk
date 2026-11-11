@@ -42,7 +42,7 @@ static const char *(*p_error_name)(int);
 static const char *usb_load(const char *path) {
 	if (lib) return NULL;
 	void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
-	if (!h) return "dlopen";
+	if (!h) return dlerror();
 	lib = h;
 	LOAD(init) LOAD(exit) LOAD(get_device_list) LOAD(free_device_list)
 	LOAD(get_device_descriptor) LOAD(open) LOAD(close) LOAD(get_string_descriptor_ascii)
@@ -87,15 +87,8 @@ import (
 	"github.com/hostatlas-app/smartdisk/internal/sat"
 )
 
-// LibusbPaths are the places libusb-1.0 is looked for (Homebrew, MacPorts).
-var LibusbPaths = []string{
-	"/opt/homebrew/lib/libusb-1.0.0.dylib",
-	"/usr/local/lib/libusb-1.0.0.dylib",
-	"/opt/local/lib/libusb-1.0.0.dylib",
-}
-
 func loadLibusb() error {
-	for _, p := range LibusbPaths {
+	for _, p := range LibusbCandidates(engineExecutable()) {
 		if _, err := os.Stat(p); err != nil {
 			continue
 		}
@@ -105,7 +98,7 @@ func loadLibusb() error {
 		if res == nil {
 			return nil
 		}
-		return fmt.Errorf("cannot load libusb from %s (%s)", p, C.GoString(res))
+		return fmt.Errorf("cannot load libusb from %s: %s", p, C.GoString(res))
 	}
 	return ErrNoLibusb
 }
