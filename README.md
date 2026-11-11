@@ -363,8 +363,9 @@ separately tested packages under `internal/`:
 | `scripts/` | `install.sh` and the R2 upload script |
 | `.goreleaser.yml`, `.github/workflows/` | Release build and CI |
 
-Run the tests with `go test ./...`. Hardware tests (read-only, on the disks of the machine)
-run with `SMARTDISK_HW=1 go test ./internal/macos/`.
+Run the tests with `go test ./...`. [TESTING.md](TESTING.md) describes the automated checks
+(lint, race detector, coverage gate, fuzzing, Worker tests) and the hardware checklist used
+before each release.
 
 ## Third-party software
 
