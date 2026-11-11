@@ -172,6 +172,9 @@ func TestJSONReadTest(t *testing.T) {
 	for _, e := range ev {
 		if e.Type == "progress" && e.Phase == "samples" {
 			samples++
+			if e.BytesPerSecond <= 0 {
+				t.Errorf("sample %d without its speed", e.Sample)
+			}
 		}
 	}
 	if samples != 3 {
