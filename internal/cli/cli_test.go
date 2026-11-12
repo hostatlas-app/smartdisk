@@ -86,7 +86,7 @@ func TestInfoNonInteractive(t *testing.T) {
 	h.expect(t, h.run("info", "disk0", "disk12", "disk4"), 0, []string{
 		"disk0 · APPLE SSD AP0512Z", "● GOOD",
 		"disk12 · Elements 25A3", "Read SMART over USB: sudo smartdisk usb disk12",
-		"disk4 · RTL9210B-CG", "Not readable over USB: USB-to-NVMe adapter (Realtek RTL9210)",
+		"disk4 · ASM2362", "Not readable over USB: USB-to-NVMe adapter (ASMedia ASM2362)",
 	}, nil)
 	if strings.Contains(h.out(), "Upload") || len(h.cloud.uploads) != 0 {
 		t.Error("non-interactive run asked about the upload")
@@ -226,7 +226,7 @@ func TestOfferUSBSMART(t *testing.T) {
 	h.sys.usbReady = errors.New("libusb not found")
 	h.expect(t, h.run("info", "disk12"), 0, []string{"install libusb first: smartdisk install libusb"}, nil)
 	h = newHarness(t).interactive("")
-	h.expect(t, h.run("info", "disk4"), 0, []string{"USB-to-NVMe adapter (Realtek RTL9210) – SMART over USB is not supported for these yet."}, nil)
+	h.expect(t, h.run("info", "disk4"), 0, []string{"USB-to-NVMe adapter (ASMedia ASM2362) – SMART over USB is not supported for these yet."}, nil)
 
 	h = newHarness(t).interactive("y\n")
 	h.app.Executable = func() (string, error) { return "", errors.New("no executable") }
@@ -246,7 +246,7 @@ func TestUSBCommand(t *testing.T) {
 	h.expect(t, h.run("usb", "disk0"), 1, nil, []string{"disk0 is not a USB disk – use: smartdisk info disk0"})
 
 	h = newHarness(t).root()
-	h.expect(t, h.run("usb", "disk4"), 1, []string{"RTL9210B-CG"}, []string{"SMART over USB failed: USB-to-NVMe adapter"})
+	h.expect(t, h.run("usb", "disk4"), 1, []string{"ASM2362"}, []string{"SMART over USB failed: USB-to-NVMe adapter"})
 	if h.sys.sessions != 0 {
 		t.Error("unsupported bridge was detached")
 	}
@@ -722,11 +722,10 @@ func TestReadTestUploadProblems(t *testing.T) {
 
 	// USB-to-NVMe bridge: no identity, so no upload question at all.
 	h = setup("")
-	h.sys.disks[0] = realtekDisk
 	h.sys.raw = &rawDisk{Reader: bytes.NewReader(make([]byte, 8*MiB))}
-	realtek := *realtekDisk
-	realtek.Size = 8 * MiB
-	h.sys.disks[0] = &realtek
+	bridge := *asmediaDisk
+	bridge.Size = 8 * MiB
+	h.sys.disks[0] = &bridge
 	h.expect(t, h.run("test", "disk4", "-samples", "2", "-chunk", "1", "-seq", "0"), 0, nil, nil)
 	if strings.Contains(h.out(), "Upload") {
 		t.Error("upload offered without SMART identity")

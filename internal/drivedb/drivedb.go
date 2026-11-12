@@ -63,14 +63,20 @@ type USBBridge struct {
 // pass-through instead of SAT).
 func (b USBBridge) NVMe() bool { return strings.HasPrefix(b.DevType, "snt") }
 
+// Realtek reports whether the adapter uses Realtek's NVMe pass-through,
+// the one smartdisk speaks.
+func (b USBBridge) Realtek() bool { return b.DevType == "sntrealtek" }
+
 // FallbackNVMeBridges are well-known USB-to-NVMe adapters, used when
-// drivedb.h is not installed (IDs from the smartmontools drive database).
-var FallbackNVMeBridges = map[[2]uint16]string{
-	{0x0bda, 0x9210}: "Realtek RTL9210", {0x0bda, 0x9211}: "Realtek RTL9211", {0x2eb9, 0x9211}: "Realtek RTL9211",
-	{0x0bda, 0x9220}: "Realtek RTL9220", {0x152d, 0x0583}: "JMicron JMS583", {0x152d, 0xa583}: "JMicron JMS583",
-	{0x174c, 0x2362}: "ASMedia ASM2362", {0x174c, 0x2364}: "ASMedia ASM2364",
-	{0x04e8, 0x4001}: "Samsung Portable SSD T7", {0x04e8, 0x61fb}: "Samsung Portable SSD T7",
-	{0x04e8, 0x61fd}: "Samsung Portable SSD T9", {0x0781, 0x55ae}: "SanDisk Extreme",
+// drivedb.h is not installed (IDs and types from the smartmontools drive
+// database; "snt" where it lists several or none).
+var FallbackNVMeBridges = map[[2]uint16]USBBridge{
+	{0x0bda, 0x9210}: {"Realtek RTL9210", "sntrealtek"}, {0x0bda, 0x9211}: {"Realtek RTL9211", "snt"},
+	{0x2eb9, 0x9211}: {"Realtek RTL9211", "snt"}, {0x0bda, 0x9220}: {"Realtek RTL9220", "sntrealtek"},
+	{0x152d, 0x0583}: {"JMicron JMS583", "sntjmicron"}, {0x152d, 0xa583}: {"JMicron JMS583", "sntjmicron"},
+	{0x174c, 0x2362}: {"ASMedia ASM2362", "sntasmedia"}, {0x174c, 0x2364}: {"ASMedia ASM2364", "sntasmedia"},
+	{0x04e8, 0x4001}: {"Samsung Portable SSD T7", "snt"}, {0x04e8, 0x61fb}: {"Samsung Portable SSD T7", "snt"},
+	{0x04e8, 0x61fd}: {"Samsung Portable SSD T9", "snt"}, {0x0781, 0x55ae}: {"SanDisk Extreme", "snt"},
 }
 
 var devTypeRe = regexp.MustCompile(`-d\s+(\S+)`)
@@ -83,8 +89,8 @@ func (db *DB) LookupUSB(vid, pid uint16) (USBBridge, bool) {
 			return USBBridge{Name: u.name, DevType: u.devType}, true
 		}
 	}
-	if name, ok := FallbackNVMeBridges[[2]uint16{vid, pid}]; ok {
-		return USBBridge{Name: name, DevType: "snt"}, true
+	if b, ok := FallbackNVMeBridges[[2]uint16{vid, pid}]; ok {
+		return b, true
 	}
 	return USBBridge{}, false
 }

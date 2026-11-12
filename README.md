@@ -364,15 +364,20 @@ the IORegistry for USB disks.
 3. Speak USB Bulk-Only Transport directly and wrap ATA commands in SCSI
    *ATA PASS-THROUGH (16)* (SAT). Only **read commands** are sent: IDENTIFY DEVICE,
    SMART READ DATA, SMART READ THRESHOLDS, SMART READ LOG (self-test and error log).
+   Behind a Realtek USB-to-NVMe adapter it uses Realtek's NVMe pass-through instead
+   (vendor SCSI command `0xE4`, smartmontools' `-d sntrealtek`): IDENTIFY CONTROLLER and
+   the SMART / Health log.
 4. Hand the disk back to macOS – also on errors or Ctrl-C; macOS remounts it.
 
 Attribute names and raw-value formats (e.g. power-on time stored in minutes on some models)
 are read at runtime from the `drivedb.h` of the installed smartmontools.
 
 Tested with: WD Elements 12 TB (`1058:25a3`, WDC WD120EDBZ). Works with USB-to-SATA adapters
-that support Bulk-Only and SAT (most current hard-disk enclosures). **Not supported yet:**
-UAS-only adapters and USB-to-NVMe adapters (e.g. Realtek RTL9210, JMicron JMS583,
-ASMedia ASM2362) – these need vendor-specific commands.
+that support Bulk-Only and SAT (most current hard-disk enclosures). Realtek RTL9210 / RTL9220
+USB-to-NVMe adapters are supported following smartmontools' implementation and tested against
+an emulated adapter, not yet against real hardware; self-tests cannot be started through them.
+**Not supported yet:** UAS-only adapters and other USB-to-NVMe adapters (e.g. JMicron JMS583,
+ASMedia ASM2362) – each needs its own vendor-specific commands.
 
 ## Source layout
 
