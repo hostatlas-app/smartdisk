@@ -133,3 +133,35 @@ func TestReadMapRejectsBrokenFiles(t *testing.T) {
 type failingReader struct{}
 
 func (failingReader) Read([]byte) (int, error) { return 0, errors.New("boom") }
+
+func TestOverviewShowsTheWorstInEachCell(t *testing.T) {
+	m := NewMap(1000)
+	if got := m.Overview(4); got != "????" {
+		t.Errorf("untouched %q", got)
+	}
+	m.Set(0, 250, Done)   // cell 0 rescued
+	m.Set(250, 100, Done) // cell 1 partly
+	m.Set(500, 250, Done) // cell 2 rescued but for a bad sector
+	m.Set(600, 1, Bad)
+	m.Set(800, 10, Failed) // cell 3 damaged, the rest untried
+	if got := m.Overview(4); got != "+~-*" {
+		t.Errorf("overview %q", got)
+	}
+	m.Set(810, 190, nonScraped)
+	if got := m.Overview(4); got != "+~-*" {
+		t.Errorf("non-scraped %q", got)
+	}
+	// Cells end exactly where the next begins, so every byte counts once.
+	odd := NewMap(10)
+	odd.Set(3, 1, Bad)
+	if got := odd.Overview(3); got != "?-?" {
+		t.Errorf("odd %q", got)
+	}
+	odd.Set(4, 6, Done)
+	if got := odd.Overview(3); got != "?-+" {
+		t.Errorf("odd rescued %q", got)
+	}
+	if NewMap(10).Overview(0) != "" || (&Map{}).Overview(4) != "" {
+		t.Error("no cells or no disk should give no overview")
+	}
+}

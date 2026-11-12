@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hostatlas-app/smartdisk/internal/api"
 	"github.com/hostatlas-app/smartdisk/internal/cli"
 	"github.com/hostatlas-app/smartdisk/internal/rescue"
 )
@@ -229,6 +230,9 @@ func TestRescueJSON(t *testing.T) {
 	for _, e := range events {
 		if e["type"] == "progress" {
 			phases[e["phase"].(string)] = true
+			if m, _ := e["map"].(string); len(m) != api.MapCells {
+				t.Errorf("progress map %q", m)
+			}
 		}
 	}
 	if !phases["copy"] || !phases["scrape"] {

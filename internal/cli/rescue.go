@@ -359,7 +359,7 @@ func (a *App) jsonRescue(ctx context.Context, args []string) int {
 				last, lastPhase = now, e.Phase
 				s.Emit(api.Event{Type: "progress", Phase: e.Phase.String(), Done: e.Rescued, Total: e.Total,
 					Percent: settled(e), BytesPerSecond: e.Rate, ETASeconds: e.ETA.Seconds(),
-					ReadErrors: e.Errors, BadBytes: e.Bad})
+					ReadErrors: e.Errors, BadBytes: e.Bad, Map: e.Map.Overview(api.MapCells), Position: e.Pos})
 			}
 		})
 	if res == nil {

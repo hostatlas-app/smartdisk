@@ -371,6 +371,9 @@ type Area struct {
 // MaxBadAreas limits the bad areas listed in a Rescue.
 const MaxBadAreas = 1000
 
+// MapCells is the length of a rescue progress event's map.
+const MapCells = 320
+
 // NewRescue converts a rescue result.
 func NewRescue(res *rescue.Result, image, mapPath string, resumed bool, level health.Level, verdict string) *Rescue {
 	r := &Rescue{
@@ -408,6 +411,12 @@ type Event struct {
 	ReadErrors     int     `json:"read_errors,omitempty"`
 	SlowReads      int     `json:"slow_reads,omitempty"`
 	BadBytes       int64   `json:"bad_bytes,omitempty"` // rescue: unreadable so far
+	// rescue: the disk in MapCells equal stretches, one character each –
+	// '+' rescued, '~' partly rescued, '?' not read yet, '*' damaged and
+	// still to be read sector by sector, '-' holds an unreadable sector –
+	// and the byte the last read reached.
+	Map      string `json:"map,omitempty"`
+	Position int64  `json:"position,omitempty"`
 
 	// result
 	Report   *Report   `json:"report,omitempty"`

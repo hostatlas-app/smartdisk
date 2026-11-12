@@ -124,6 +124,51 @@ func (m *Map) Find(states ...Status) []Area {
 	return out
 }
 
+// Overview summarizes the map in cells equal stretches of the disk, one
+// character each: '-' holds an unreadable sector, '*' a damaged area still
+// to be read sector by sector, '+' is rescued, '~' partly rescued and the
+// rest not read yet, '?' not read yet. A cell shows the worst it holds.
+func (m *Map) Overview(cells int) string {
+	if cells <= 0 || m.Size <= 0 {
+		return ""
+	}
+	out := make([]byte, cells)
+	ai := 0
+	for c := range cells {
+		start := int64(c) * m.Size / int64(cells)
+		end := int64(c+1) * m.Size / int64(cells)
+		var done, untried, failed, bad bool
+		for ai < len(m.Areas) && m.Areas[ai].End() <= start {
+			ai++
+		}
+		for i := ai; i < len(m.Areas) && m.Areas[i].Pos < end; i++ {
+			switch m.Areas[i].Status {
+			case Done:
+				done = true
+			case Untried:
+				untried = true
+			case Failed, nonScraped:
+				failed = true
+			case Bad:
+				bad = true
+			}
+		}
+		switch {
+		case bad:
+			out[c] = '-'
+		case failed:
+			out[c] = '*'
+		case done && untried:
+			out[c] = '~'
+		case done:
+			out[c] = '+'
+		default:
+			out[c] = '?'
+		}
+	}
+	return string(out)
+}
+
 // passStatus is ddrescue's "current_status" for a phase.
 var passStatus = map[Phase]byte{PhaseCopy: '?', PhaseReverse: '?', PhaseScrape: '/', PhaseRetry: '-', PhaseFinished: '+'}
 

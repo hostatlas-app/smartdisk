@@ -94,6 +94,8 @@ type Event struct {
 	Rate    float64 // bytes per second rescued in this run
 	ETA     time.Duration
 	Errors  int // read errors in this run
+	// Map is the live map; read it only during the callback.
+	Map *Map
 }
 
 // Result is the outcome of a rescue run.
@@ -259,7 +261,7 @@ func (rn *runner) tick(pos int64) error {
 	m.Pos = pos
 	el := rn.now().Sub(rn.start)
 	ev := Event{Phase: m.Phase, Pos: pos, Rescued: m.Total(Done), Bad: m.Total(Bad),
-		Pending: m.Total(Untried, Failed), Total: m.Size, Errors: rn.errors}
+		Pending: m.Total(Untried, Failed), Total: m.Size, Errors: rn.errors, Map: m}
 	if el > 0 {
 		ev.Rate = float64(rn.gained) / el.Seconds()
 	}
