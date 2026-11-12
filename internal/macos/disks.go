@@ -272,3 +272,16 @@ func (v Volumes) Mount(id string) error {
 	_, err := v.Run(context.Background(), "diskutil", "mountDisk", id)
 	return err
 }
+
+// Format erases a disk into one volume. With spec.Size > 0 the volume only
+// covers the first Size bytes and the rest stays unused – for a counterfeit
+// stick, the part that exists.
+func (v Volumes) Format(id string, spec disk.FormatSpec) error {
+	f := spec.FS
+	args := []string{"eraseDisk", f.Diskutil(), spec.Name, f.Scheme(), id}
+	if spec.Size > 0 {
+		args = []string{"partitionDisk", id, "2", f.Scheme(), f.Diskutil(), spec.Name, fmt.Sprintf("%dB", spec.Size), "Free Space", "UNUSED", "R"}
+	}
+	_, err := v.Run(context.Background(), "diskutil", args...)
+	return err
+}

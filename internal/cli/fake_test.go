@@ -77,9 +77,12 @@ type fakeSys struct {
 	rawErr   error
 	brew     string
 	calls    []string
-	// repair
-	rw    *rwDisk
-	rwErr error
+	// repair, capacity
+	rw        *rwDisk
+	rwErr     error
+	stick     *fakeStick // used instead of rw when set
+	formats   []string
+	formatErr error
 	// rescue
 	location    cli.Location
 	locationErr error
@@ -93,8 +96,42 @@ func (f *fakeSys) OpenRawWrite(*disk.Disk) (cli.RawWritable, error) {
 	if f.rwErr != nil {
 		return nil, f.rwErr
 	}
+	if f.stick != nil {
+		return f.stick, nil
+	}
 	return f.rw, nil
 }
+
+func (f *fakeSys) Format(id string, spec disk.FormatSpec) error {
+	f.formats = append(f.formats, fmt.Sprintf("%s %d", id, spec.Size))
+	if spec.FS != disk.ExFAT || spec.Name != "Untitled" {
+		f.formats[len(f.formats)-1] += fmt.Sprintf(" %s %q", spec.FS, spec.Name)
+	}
+	return f.formatErr
+}
+
+// fakeStick stores real bytes; writes beyond wrap around onto the start,
+// like a counterfeit USB stick.
+type fakeStick struct {
+	data   []byte
+	closed bool
+}
+
+func (s *fakeStick) WriteAt(p []byte, off int64) (int, error) {
+	for i := range p {
+		s.data[(off+int64(i))%int64(len(s.data))] = p[i]
+	}
+	return len(p), nil
+}
+
+func (s *fakeStick) ReadAt(p []byte, off int64) (int, error) {
+	for i := range p {
+		p[i] = s.data[(off+int64(i))%int64(len(s.data))]
+	}
+	return len(p), nil
+}
+
+func (s *fakeStick) Close() error { s.closed = true; return nil }
 
 // rwDisk is a disk with unreadable 512-byte sectors that a write repairs
 // unless they are stuck.

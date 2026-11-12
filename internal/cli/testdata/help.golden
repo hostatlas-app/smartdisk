@@ -14,6 +14,11 @@ Usage:
   sudo smartdisk repair <disk> [-range START:END]… [-confirm <disk>]
                               rewrite sectors the drive cannot read, so it replaces
                               them (writes only those; their contents are lost)
+  sudo smartdisk capacity <disk> [-confirm <disk>] [-no-format]
+                              find out how much a USB stick or card really stores
+                              (erases it, then formats the part that exists as exFAT)
+  smartdisk format <disk> [-fs exfat|apfs|hfs|fat32] [-name NAME]
+                              erase an external disk into one volume (like Disk Utility)
   smartdisk check [<disk>…] [-usb] [-q]
                               one line per disk; exit code 3 BAD, 4 CAUTION (for scripts)
   smartdisk watch [<disk>…] [-every 30m] [-usb] [-exec command]

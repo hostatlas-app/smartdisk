@@ -63,6 +63,10 @@ func (a *App) dispatchJSON(ctx context.Context, cmd string, args []string) (code
 		return a.jsonRepair(ctx, args), true
 	case "upload":
 		return a.jsonUpload(ctx, args), true
+	case "capacity":
+		return a.jsonCapacity(ctx, args), true
+	case "format":
+		return a.jsonFormat(ctx, args), true
 	}
 	return 0, false
 }
