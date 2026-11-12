@@ -111,3 +111,19 @@ func TestHWUSBDescriptor(t *testing.T) {
 		t.Skip("no USB disk")
 	}
 }
+
+func TestLocationOfTheSystemVolume(t *testing.T) {
+	requireHW(t)
+	s := NewSystem(func() *drivedb.DB { return drivedb.New("") })
+	loc, err := s.Location(context.Background(), os.TempDir())
+	if err != nil || len(loc.Disks) == 0 || loc.Free <= 0 {
+		t.Fatalf("location %+v, %v", loc, err)
+	}
+	t.Logf("%s is on %v, %d bytes free", os.TempDir(), loc.Disks, loc.Free)
+	if _, err := s.Location(context.Background(), "/nonexistent-dir"); err == nil {
+		t.Error("missing folder accepted")
+	}
+	if _, ok := s.Volumes().(Volumes); !ok {
+		t.Error("Volumes is not diskutil")
+	}
+}

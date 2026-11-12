@@ -38,13 +38,18 @@ func ptr[T any](v T) *T { return &v }
 
 type rawDisk struct {
 	*bytes.Reader
+	buf     []byte // what the reader reads
+	reads   int
 	closed  bool
 	fail    map[int64]error
 	slow    map[int64]time.Duration
 	advance func(time.Duration)
 }
 
+func (r *rawDisk) data() []byte { return r.buf }
+
 func (r *rawDisk) ReadAt(p []byte, off int64) (int, error) {
+	r.reads++
 	if d := r.slow[off]; d > 0 {
 		r.advance(d)
 	}
@@ -72,6 +77,30 @@ type fakeSys struct {
 	rawErr   error
 	brew     string
 	calls    []string
+	// rescue
+	location    cli.Location
+	locationErr error
+	unmountErr  error
+	volumeCalls []string
+}
+
+func (f *fakeSys) Volumes() sat.Volumes { return fakeVolumes{f} }
+
+func (f *fakeSys) Location(_ context.Context, dir string) (cli.Location, error) {
+	f.calls = append(f.calls, "location "+filepath.Base(dir))
+	return f.location, f.locationErr
+}
+
+type fakeVolumes struct{ f *fakeSys }
+
+func (v fakeVolumes) Unmount(id string) error {
+	v.f.volumeCalls = append(v.f.volumeCalls, "unmount "+id)
+	return v.f.unmountErr
+}
+
+func (v fakeVolumes) Mount(id string) error {
+	v.f.volumeCalls = append(v.f.volumeCalls, "mount "+id)
+	return nil
 }
 
 func (f *fakeSys) ListDisks(context.Context) ([]*disk.Disk, error) {

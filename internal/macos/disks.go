@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/hostatlas-app/smartdisk/internal/disk"
@@ -224,6 +225,37 @@ func searchUSB(node any, dev plist.Dict, bsd string, depth int) plist.Dict {
 		}
 	}
 	return nil
+}
+
+// HostDisks returns the physical whole disks a volume lives on, from
+// `diskutil info -plist <volume>`: an APFS volume names the physical stores
+// of its container, any other volume its parent disk.
+func HostDisks(m plist.Dict) []string {
+	var out []string
+	add := func(id string) {
+		if id = disk.WholeDisk(id); disk.IsID(id) && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	for _, v := range m.Array("APFSPhysicalStores") {
+		if d, ok := v.(plist.Dict); ok {
+			add(d.String("APFSPhysicalStore"))
+		}
+	}
+	if len(out) == 0 {
+		add(m.String("ParentWholeDisk"))
+	}
+	return out
+}
+
+// HostDisks asks diskutil on which physical disks a volume ("disk3s1") lives.
+func (s *Disks) HostDisks(ctx context.Context, volume string) ([]string, error) {
+	v, err := s.plist(ctx, "diskutil", "info", "-plist", volume)
+	if err != nil {
+		return nil, err
+	}
+	d, _ := v.(plist.Dict)
+	return HostDisks(d), nil
 }
 
 // Volumes unmounts and mounts disks with diskutil (sat.Volumes).

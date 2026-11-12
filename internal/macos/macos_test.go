@@ -465,3 +465,32 @@ func TestLibusbCandidates(t *testing.T) {
 		t.Error("test binary has no executable path")
 	}
 }
+
+func TestHostDisks(t *testing.T) {
+	apfs := plist.Dict{"DeviceIdentifier": "disk3s3s1", "ParentWholeDisk": "disk3",
+		"APFSPhysicalStores": []any{plist.Dict{"APFSPhysicalStore": "disk0s2"}, plist.Dict{"APFSPhysicalStore": "disk5s2"},
+			plist.Dict{"APFSPhysicalStore": "disk0s2"}, "junk"}}
+	if got := HostDisks(apfs); strings.Join(got, ",") != "disk0,disk5" {
+		t.Errorf("APFS: %v", got)
+	}
+	hfs := plist.Dict{"DeviceIdentifier": "disk12s2", "ParentWholeDisk": "disk12"}
+	if got := HostDisks(hfs); strings.Join(got, ",") != "disk12" {
+		t.Errorf("HFS: %v", got)
+	}
+	if got := HostDisks(plist.Dict{"ParentWholeDisk": "nonsense"}); len(got) != 0 {
+		t.Errorf("invalid: %v", got)
+	}
+
+	d := &Disks{Run: func(_ context.Context, name string, args ...string) ([]byte, error) {
+		if strings.Join(args, " ") != "info -plist disk12s2" {
+			return nil, errors.New("unexpected " + strings.Join(args, " "))
+		}
+		return []byte(`<plist><dict><key>ParentWholeDisk</key><string>disk12</string></dict></plist>`), nil
+	}}
+	if got, err := d.HostDisks(context.Background(), "disk12s2"); err != nil || strings.Join(got, ",") != "disk12" {
+		t.Errorf("HostDisks: %v %v", got, err)
+	}
+	if _, err := d.HostDisks(context.Background(), "disk1"); err == nil {
+		t.Error("diskutil error not reported")
+	}
+}

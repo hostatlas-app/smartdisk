@@ -5,10 +5,12 @@ package macos
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
+	"syscall"
 
 	"github.com/hostatlas-app/smartdisk/internal/cli"
 	"github.com/hostatlas-app/smartdisk/internal/disk"
@@ -56,6 +58,40 @@ func (s *System) USBSession(d *disk.Disk, logf func(string, ...any), fn func(*sa
 
 func (s *System) OpenRaw(d *disk.Disk) (cli.RawDevice, error) {
 	return os.OpenFile("/dev/r"+d.ID, os.O_RDONLY, 0)
+}
+
+func (s *System) Volumes() sat.Volumes { return Volumes{Run: Exec} }
+
+func (s *System) Location(ctx context.Context, dir string) (cli.Location, error) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return cli.Location{}, err
+	}
+	free := st.Bavail * uint64(st.Bsize)
+	loc := cli.Location{Free: int64(min(free, math.MaxInt64))}
+	from := cstring(st.Mntfromname[:])
+	if !strings.HasPrefix(from, "/dev/disk") { // a network or virtual file system
+		return loc, nil
+	}
+	disks, err := s.Disks.HostDisks(ctx, strings.TrimPrefix(from, "/dev/"))
+	if err != nil {
+		return cli.Location{}, fmt.Errorf("finding the disk of %s: %w", dir, err)
+	}
+	loc.Disks = disks
+	return loc, nil
+}
+
+// cstring reads a C string. Only "/dev/disk…" matters here, which is
+// ASCII; other bytes cannot make it look like one.
+func cstring(b []int8) string {
+	var sb strings.Builder
+	for _, c := range b {
+		if c == 0 {
+			break
+		}
+		sb.WriteRune(rune(c))
+	}
+	return sb.String()
 }
 
 func output(name string, args ...string) string {

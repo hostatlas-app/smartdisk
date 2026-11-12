@@ -41,6 +41,12 @@ type Component struct {
 	OK                   bool
 }
 
+// Location is where a file would be stored.
+type Location struct {
+	Disks []string // physical whole disks holding the volume ("disk0"); none for network volumes
+	Free  int64    // bytes available
+}
+
 // SystemInfo describes the computer for --info and the PDF header.
 type SystemInfo struct {
 	OS       string // "macOS 26.1 (25B78)"
@@ -62,6 +68,10 @@ type System interface {
 	// USBSession takes the USB disk from the OS, runs fn and hands it back.
 	USBSession(d *disk.Disk, logf func(string, ...any), fn func(*sat.Device) error) error
 	OpenRaw(d *disk.Disk) (RawDevice, error)
+	// Volumes unmounts and mounts the volumes of a disk.
+	Volumes() sat.Volumes
+	// Location tells on which physical disks a directory lies and how much space is free there.
+	Location(ctx context.Context, dir string) (Location, error)
 	Info() SystemInfo
 	Components(db *drivedb.DB) []Component
 	// Brew returns the Homebrew executable or "".
@@ -183,6 +193,9 @@ Usage:
   smartdisk info <disk>…      detailed report (e.g. smartdisk info disk4)
   sudo smartdisk test [<disk>] [-full]
                               surface read test (read-only)
+  sudo smartdisk rescue <disk> <image file> [-retries N]
+                              copy a failing disk to an image, readable parts
+                              first (read-only; Ctrl-C stops, run again to continue)
   smartdisk selftest [<disk>] [-extended] [-status]
                               run the drive's own self-test (USB disks: with sudo)
   sudo smartdisk usb [<disk>] read SMART directly over USB (experimental;
@@ -246,6 +259,8 @@ func (a *App) Dispatch(ctx context.Context, args []string) int {
 		return a.cmdInfo(ctx, rest)
 	case "test":
 		return a.cmdTest(ctx, rest)
+	case "rescue":
+		return a.cmdRescue(ctx, rest)
 	case "usb":
 		return a.cmdUSB(ctx, rest)
 	case "pdf":
