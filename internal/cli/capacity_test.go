@@ -68,7 +68,7 @@ func TestCapacityOfAStickWithNothingUsable(t *testing.T) {
 
 func TestCapacityAsksFirst(t *testing.T) {
 	h := stickHarness(t, 8*MiB).interactive("disk12\n")
-	h.expect(t, h.run("capacity", "disk12"), 0, []string{"Type disk12 to start:", "genuine"}, nil)
+	h.expect(t, h.run("capacity", "disk12"), 0, []string{"Type disk12 to erase it:", "genuine"}, nil)
 	h = stickHarness(t, 8*MiB).interactive("y\n")
 	h.expect(t, h.run("capacity", "disk12"), 0, []string{"Nothing was changed."}, nil)
 	if len(h.sys.volumeCalls) != 0 {

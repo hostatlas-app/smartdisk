@@ -37,6 +37,22 @@ type Disk struct {
 	Internal      bool   `json:"internal"`
 	Kind          string `json:"kind"` // "ssd", "hdd" or "unknown"
 	USB           *USB   `json:"usb,omitempty"`
+	// The volumes a person would recognize, and whether the disk starts a
+	// Mac or holds Time Machine backups (erasing asks twice then). Only in
+	// `list`.
+	Volumes     []Volume `json:"volumes,omitempty"`
+	Bootable    bool     `json:"bootable,omitempty"`
+	TimeMachine bool     `json:"time_machine,omitempty"`
+}
+
+// Volume is a volume on a disk.
+type Volume struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	MountPoint string `json:"mount_point,omitempty"`
+	Bytes      int64  `json:"bytes,omitempty"`
+	System     bool   `json:"system,omitempty"`
+	Backup     bool   `json:"backup,omitempty"`
 }
 
 // USB describes the adapter of a USB disk.
@@ -427,6 +443,19 @@ type Capacity struct {
 	Verdict          string  `json:"verdict"`
 }
 
+// Wipe is the result of `smartdisk wipe`.
+type Wipe struct {
+	// Certificate is the erasure certificate as a string, byte for byte –
+	// for `pdf -from` and `upload -from`.
+	Certificate string `json:"certificate"`
+	Result      string `json:"result"` // "clean", "problems" or "stopped"
+	ResultText  string `json:"result_text"`
+	Media       string `json:"media"` // hdd, ssd, flash, unknown
+	Formatted   bool   `json:"formatted"`
+	FormatError string `json:"format_error,omitempty"`
+	Map         string `json:"map"`
+}
+
 // Format is the result of `smartdisk format`.
 type Format struct {
 	FileSystem string `json:"file_system"` // exfat, apfs, hfs, fat32
@@ -507,6 +536,7 @@ type Event struct {
 	Repair   *Repair   `json:"repair,omitempty"`
 	Capacity *Capacity `json:"capacity,omitempty"`
 	Format   *Format   `json:"format,omitempty"`
+	Wipe     *Wipe     `json:"wipe,omitempty"`
 
 	// error
 	Error string `json:"error,omitempty"`

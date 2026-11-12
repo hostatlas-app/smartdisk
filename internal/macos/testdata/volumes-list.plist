@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AllDisksAndPartitions</key>
+	<array>
+		<dict>
+			<key>Content</key><string>GUID_partition_scheme</string>
+			<key>DeviceIdentifier</key><string>disk4</string>
+			<key>Partitions</key>
+			<array>
+				<dict>
+					<key>Content</key><string>EFI</string>
+					<key>DeviceIdentifier</key><string>disk4s1</string>
+					<key>Size</key><integer>209715200</integer>
+					<key>VolumeName</key><string>EFI</string>
+				</dict>
+				<dict>
+					<key>Content</key><string>Apple_APFS</string>
+					<key>DeviceIdentifier</key><string>disk4s2</string>
+					<key>Size</key><integer>999995129856</integer>
+				</dict>
+				<dict>
+					<key>Content</key><string>Apple_HFS</string>
+					<key>DeviceIdentifier</key><string>disk4s3</string>
+					<key>MountPoint</key><string>/Volumes/Old Backups</string>
+					<key>Size</key><integer>500000000000</integer>
+					<key>VolumeName</key><string>Old Backups</string>
+				</dict>
+				<dict>
+					<key>Content</key><string>Microsoft Basic Data</string>
+					<key>DeviceIdentifier</key><string>disk4s4</string>
+					<key>Size</key><integer>100000000</integer>
+				</dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

@@ -151,3 +151,47 @@ func LooksLikeDriveSerial(s string) bool {
 	}
 	return letters > 0 && digits > 0
 }
+
+// Volume is a volume on a disk, as the user knows it.
+type Volume struct {
+	ID         string   // e.g. "disk5s8"
+	Name       string   // "Buddy1"
+	MountPoint string   // "/Volumes/Buddy1", "" when not mounted
+	Bytes      int64    // size of the partition, or used space of an APFS volume
+	Roles      []string // APFS roles: "System", "Data", "Backup" …
+	Backup     bool     // holds Time Machine backups
+}
+
+// System reports whether the volume is a macOS system volume.
+func (v Volume) System() bool {
+	for _, r := range v.Roles {
+		if r == "System" {
+			return true
+		}
+	}
+	return false
+}
+
+// infrastructure roles are volumes macOS creates for itself.
+var infrastructure = map[string]bool{"Preboot": true, "Recovery": true, "VM": true, "Update": true, "xART": true, "Hardware": true}
+
+// Visible reports whether a person would recognize the volume as theirs:
+// not one of the volumes macOS creates around a system.
+func (v Volume) Visible() bool {
+	for _, r := range v.Roles {
+		if infrastructure[r] {
+			return false
+		}
+	}
+	return v.Name != ""
+}
+
+// Important is a disk whose loss hurts more than its data: it starts a
+// Mac, or holds Time Machine backups.
+func Important(vols []Volume) (bootable, backup bool) {
+	for _, v := range vols {
+		bootable = bootable || v.System()
+		backup = backup || v.Backup
+	}
+	return bootable, backup
+}

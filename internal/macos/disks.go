@@ -13,7 +13,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -284,4 +286,69 @@ func (v Volumes) Format(id string, spec disk.FormatSpec) error {
 	}
 	_, err := v.Run(context.Background(), "diskutil", args...)
 	return err
+}
+
+// Volumes lists the volumes of a whole disk: its partitions, and for an
+// APFS partition the volumes of the container on it.
+func (s *Disks) Volumes(ctx context.Context, id string) ([]disk.Volume, error) {
+	list, err := s.plist(ctx, "diskutil", "list", "-plist", id)
+	if err != nil {
+		return nil, err
+	}
+	apfs, err := s.plist(ctx, "diskutil", "apfs", "list", "-plist")
+	if err != nil {
+		apfs = plist.Dict{} // no APFS at all is fine
+	}
+	l, _ := list.(plist.Dict)
+	a, _ := apfs.(plist.Dict)
+	return ParseVolumes(l, a, isBackupFolder), nil
+}
+
+// isBackupFolder reports whether a mounted HFS+ volume holds Time Machine backups.
+func isBackupFolder(mount string) bool {
+	_, err := os.Stat(filepath.Join(mount, "Backups.backupdb"))
+	return err == nil
+}
+
+// ParseVolumes combines `diskutil list -plist <disk>` and `diskutil apfs list
+// -plist`. backupAt tells whether a mounted volume holds Time Machine backups.
+func ParseVolumes(list, apfs plist.Dict, backupAt func(mount string) bool) []disk.Volume {
+	containers := map[string][]any{} // physical store → volumes
+	for _, c := range apfs.Array("Containers") {
+		cd, _ := c.(plist.Dict)
+		for _, st := range cd.Array("PhysicalStores") {
+			if sd, ok := st.(plist.Dict); ok {
+				containers[sd.String("DeviceIdentifier")] = cd.Array("Volumes")
+			}
+		}
+	}
+	var out []disk.Volume
+	for _, d := range list.Array("AllDisksAndPartitions") {
+		dd, _ := d.(plist.Dict)
+		for _, p := range dd.Array("Partitions") {
+			pd, _ := p.(plist.Dict)
+			pid := pd.String("DeviceIdentifier")
+			if vols, ok := containers[pid]; ok {
+				for _, v := range vols {
+					vd, _ := v.(plist.Dict)
+					vol := disk.Volume{ID: vd.String("DeviceIdentifier"), Name: vd.String("Name"), Bytes: vd.Int("CapacityInUse")}
+					for _, r := range vd.Array("Roles") {
+						if s, ok := r.(string); ok {
+							vol.Roles = append(vol.Roles, s)
+						}
+					}
+					vol.Backup = slices.Contains(vol.Roles, "Backup")
+					out = append(out, vol)
+				}
+				continue
+			}
+			if pd.String("Content") == "EFI" || pd.String("VolumeName") == "" {
+				continue
+			}
+			vol := disk.Volume{ID: pid, Name: pd.String("VolumeName"), MountPoint: pd.String("MountPoint"), Bytes: pd.Int("Size")}
+			vol.Backup = vol.MountPoint != "" && backupAt(vol.MountPoint)
+			out = append(out, vol)
+		}
+	}
+	return out
 }

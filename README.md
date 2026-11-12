@@ -139,6 +139,7 @@ sudo cp smartdisk /usr/local/bin/
 | `sudo smartdisk test disk4 -full` | Read the entire surface (12 TB HDD ≈ 17 h) |
 | `sudo smartdisk rescue disk4 /Volumes/Backup/disk4.img` | Copy a failing disk to an image, readable parts first (see below) |
 | `smartdisk format disk6 -fs exfat -name Untitled` | Erase an external disk into one volume: `exfat`, `apfs`, `hfs` (Mac OS Extended) or `fat32` (like Disk Utility's Erase) |
+| `sudo smartdisk wipe disk6 -o cert.pdf` | Erase a disk securely and write an erasure certificate (see below) |
 | `sudo smartdisk capacity disk6` | Find out how much a USB stick or memory card really stores – erases it (see below) |
 | `sudo smartdisk repair disk4` | Rewrite the sectors the drive cannot read, so it replaces them (see below) |
 | `sudo smartdisk usb disk12` | SMART directly over USB (experimental, see below) |
@@ -173,7 +174,7 @@ Without a disk argument, smartdisk shows an interactive list. If the output is r
 
 ### Machine-readable output (`--json`)
 
-`list`, `info`, `usb`, `test`, `rescue`, `repair`, `capacity`, `format`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
+`list`, `info`, `usb`, `test`, `rescue`, `repair`, `capacity`, `format`, `wipe`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
 and handy for scripts. JSON mode never prompts (no picker, no upload question) and keeps the
 exit codes (3 = BAD, 4 = CAUTION, 130 = interrupted).
 
@@ -389,6 +390,29 @@ they are only written as plain files – a symbolic or hard link in their place 
 Open the image read-only with `hdiutil attach -readonly -imagekey diskimage-class=CRawDiskImage <image>`
 and copy the files off.
 
+## Erasing securely (`smartdisk wipe`)
+
+`sudo smartdisk wipe <disk>` erases a disk before it is sold or given away, and documents it:
+
+1. **Overwrites every sector once with zeros** – NIST SP 800-88 “Clear” for hard disks; more
+   passes do not add anything on today's drives.
+2. **Reads back** the first and last MiB and 1,000 random spots (`-verify full`: everything) and
+   keeps a SHA-256 over all bytes read; any spot that is not zero or cannot be read is a problem.
+3. Formats the disk as exFAT (`-no-format` leaves it empty).
+4. Writes an **erasure certificate**: drive (model and serial from SMART, else the USB serial
+   number), capacity, media, method, how it was checked, start and end, result. `-o cert.pdf`
+   writes it as a PDF, `-save cert.json` keeps the JSON – `smartdisk pdf -from cert.json` turns
+   it into a PDF later.
+
+The certificate documents what SmartDisk wrote and what the drive returned – it is not an
+independent guarantee, and it says so. For SSDs, USB sticks and memory cards it also says that
+overwriting cannot reach the spare cells their controller hides.
+
+Every command that erases a whole disk – `wipe`, `format`, `capacity` – refuses internal disks and
+the disk of the running system, needs the disk ID as confirmation and lists the volumes that are
+lost. A disk that starts a Mac or holds Time Machine backups needs `-important` as well; in a
+terminal smartdisk asks for a volume's name a second time.
+
 ## Counterfeit sticks and cards (`smartdisk capacity`)
 
 Counterfeit USB sticks and memory cards report more than they store: writes beyond the real size
@@ -482,6 +506,7 @@ separately tested packages under `internal/`:
 | `rescue` | Rescue engine (ddrescue-style passes) and the ddrescue mapfile format |
 | `repair` | Rewriting unreadable sectors, and only those |
 | `capacity` | Counterfeit test: stamped write, read back, real capacity |
+| `wipe` | Overwrite with zeros, check by reading back (sampled or full) |
 | `selftest` | Drive self-tests: start, progress, abort, result |
 | `pdf` | Small built-in PDF writer |
 | `cloud` | Cloud payload, upload, lookup |

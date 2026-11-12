@@ -68,6 +68,10 @@ func (s *System) Format(id string, spec disk.FormatSpec) error {
 	return Volumes{Run: Exec}.Format(id, spec)
 }
 
+func (s *System) DiskVolumes(ctx context.Context, id string) ([]disk.Volume, error) {
+	return s.Disks.Volumes(ctx, id)
+}
+
 func (s *System) Volumes() sat.Volumes { return Volumes{Run: Exec} }
 
 func (s *System) Location(ctx context.Context, dir string) (cli.Location, error) {

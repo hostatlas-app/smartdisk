@@ -83,6 +83,7 @@ type fakeSys struct {
 	stick     *fakeStick // used instead of rw when set
 	formats   []string
 	formatErr error
+	volumes   map[string][]disk.Volume
 	// rescue
 	location    cli.Location
 	locationErr error
@@ -102,6 +103,13 @@ func (f *fakeSys) OpenRawWrite(*disk.Disk) (cli.RawWritable, error) {
 	return f.rw, nil
 }
 
+func (f *fakeSys) DiskVolumes(_ context.Context, id string) ([]disk.Volume, error) {
+	if v, ok := f.volumes[id]; ok {
+		return v, nil
+	}
+	return nil, errors.New("diskutil: no such disk")
+}
+
 func (f *fakeSys) Format(id string, spec disk.FormatSpec) error {
 	f.formats = append(f.formats, fmt.Sprintf("%s %d", id, spec.Size))
 	if spec.FS != disk.ExFAT || spec.Name != "Untitled" {
@@ -115,9 +123,13 @@ func (f *fakeSys) Format(id string, spec disk.FormatSpec) error {
 type fakeStick struct {
 	data   []byte
 	closed bool
+	ignore bool // acknowledges writes but keeps the old data
 }
 
 func (s *fakeStick) WriteAt(p []byte, off int64) (int, error) {
+	if s.ignore {
+		return len(p), nil
+	}
 	for i := range p {
 		s.data[(off+int64(i))%int64(len(s.data))] = p[i]
 	}

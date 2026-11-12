@@ -79,6 +79,8 @@ type System interface {
 	OpenRawWrite(d *disk.Disk) (RawWritable, error)
 	// Format erases a disk into one volume.
 	Format(id string, spec disk.FormatSpec) error
+	// DiskVolumes lists the volumes on a whole disk.
+	DiskVolumes(ctx context.Context, id string) ([]disk.Volume, error)
 	// Volumes unmounts and mounts the volumes of a disk.
 	Volumes() sat.Volumes
 	// Location tells on which physical disks a directory lies and how much space is free there.
@@ -217,6 +219,8 @@ Usage:
                               (erases it, then formats the part that exists as exFAT)
   smartdisk format <disk> [-fs exfat|apfs|hfs|fat32] [-name NAME]
                               erase an external disk into one volume (like Disk Utility)
+  sudo smartdisk wipe <disk> [-verify sample|full] [-o cert.pdf] [-save cert.json]
+                              erase a disk securely: overwrite, check, erasure certificate
   smartdisk check [<disk>…] [-usb] [-q]
                               one line per disk; exit code 3 BAD, 4 CAUTION (for scripts)
   smartdisk watch [<disk>…] [-every 30m] [-usb] [-exec command]
@@ -306,6 +310,8 @@ func (a *App) Dispatch(ctx context.Context, args []string) int {
 		return a.cmdCapacity(ctx, rest)
 	case "format":
 		return a.cmdFormat(ctx, rest)
+	case "wipe":
+		return a.cmdWipe(ctx, rest)
 	case "check":
 		return a.cmdCheck(ctx, rest)
 	case "watch":

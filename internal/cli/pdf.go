@@ -48,6 +48,9 @@ func (a *App) cmdPDF(ctx context.Context, args []string) int {
 			fs.Usage()
 			return 2
 		}
+		if e, ok := a.readErasure(*from); ok {
+			return a.writeErasurePDF(e, *outPath, *withCloud)
+		}
 		body, c, err := a.readCapture(*from)
 		if err != nil {
 			return a.fail(err)
@@ -150,6 +153,32 @@ type pdfItem struct {
 // maxCapture bounds a report file (uploads are at most 512 KB).
 const maxCapture = 4 << 20
 
+// readErasure reads an erasure certificate, if the file is one.
+func (a *App) readErasure(path string) (*cloud.Erasure, bool) {
+	b, err := os.ReadFile(path) //nolint:gosec // G304: the user names the file
+	if err != nil || len(b) > maxCapture || !cloud.IsErasure(b) {
+		return nil, false
+	}
+	e, err := cloud.ParseErasure(b)
+	return e, err == nil
+}
+
+func (a *App) writeErasurePDF(e *cloud.Erasure, path string, withCloud bool) int {
+	if withCloud {
+		a.errorln("The SmartDisk Cloud does not store erasure certificates yet.")
+		return 1
+	}
+	if path == "" {
+		path = "smartdisk-erasure-" + a.Now().Format("20060102-1504") + ".pdf"
+	}
+	if err := os.WriteFile(path, a.erasurePDF(e), 0o644); err != nil { //nolint:gosec // G306: a certificate meant to be shared
+		return a.fail(err)
+	}
+	a.chownToSudoUser(path)
+	a.println(a.paint(term.Green, "PDF saved: ") + path)
+	return 0
+}
+
 // readCapture reads a saved report file and decodes it.
 func (a *App) readCapture(path string) ([]byte, *cloud.Capture, error) {
 	f, err := os.Open(path) //nolint:gosec // G304: the user names the file
@@ -163,6 +192,9 @@ func (a *App) readCapture(path string) ([]byte, *cloud.Capture, error) {
 	}
 	if len(body) > maxCapture {
 		return nil, nil, fmt.Errorf("%s: %w (larger than 4 MB)", path, cloud.ErrNotACapture)
+	}
+	if cloud.IsErasure(body) {
+		return nil, nil, fmt.Errorf("%s is an erasure certificate – the SmartDisk Cloud does not store those yet", path)
 	}
 	c, err := cloud.ParseCapture(body, a.drivedb())
 	if err != nil {

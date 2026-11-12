@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"syscall"
 
@@ -18,27 +17,7 @@ import (
 	"github.com/hostatlas-app/smartdisk/internal/term"
 )
 
-const capacityUsage = "Usage: sudo smartdisk capacity <disk> [-confirm <disk>] [-no-format]"
-
-// checkErasable refuses what must never be erased: internal disks and the
-// disk of the running system. Then it wants the disk ID; what says what
-// is done ("the capacity test erases everything on").
-func (a *App) checkErasable(ctx context.Context, d *disk.Disk, confirm, what string) error {
-	if d.Internal {
-		return fmt.Errorf("%s is an internal disk – only USB sticks, memory cards and external disks can be erased here", d.ID)
-	}
-	loc, err := a.Sys.Location(ctx, "/")
-	if err != nil {
-		return fmt.Errorf("finding the system disk: %w", err)
-	}
-	if slices.Contains(loc.Disks, d.ID) {
-		return fmt.Errorf("%s holds the running system", d.ID)
-	}
-	if confirm != d.ID {
-		return fmt.Errorf("%s %s – confirm it with -confirm %s", what, d.ID, d.ID)
-	}
-	return nil
-}
+const capacityUsage = "Usage: sudo smartdisk capacity <disk> [-confirm <disk>] [-important] [-no-format]"
 
 // runCapacity takes the disk from macOS, tests it and formats what is
 // usable. It reports whether it formatted, and a format error separately:
@@ -94,6 +73,7 @@ func (a *App) cmdCapacity(ctx context.Context, args []string) int {
 	fs := a.newFlags("capacity", capacityUsage)
 	confirm := fs.String("confirm", "", "the disk ID again, to confirm without a question")
 	noFormat := fs.Bool("no-format", false, "leave the disk empty instead of formatting it as exFAT")
+	important := fs.Bool("important", false, "erase it even though it starts a Mac or holds Time Machine backups")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil {
 		return 2
@@ -117,16 +97,12 @@ func (a *App) cmdCapacity(ctx context.Context, args []string) int {
 	a.println("  one only as far as it really stores.")
 	a.println()
 	if *confirm == "" && a.Interactive {
-		fmt.Fprint(a.Stdout, a.paint(term.Bold, fmt.Sprintf("Type %s to start: ", d.ID)))
-		line, err := a.readLine()
-		if err != nil || line != d.ID {
-			a.println("Nothing was changed.")
+		var ok bool
+		if *confirm, *important, ok = a.askErase(ctx, d); !ok {
 			return 0
 		}
-		*confirm = line
-		a.println()
 	}
-	if err := a.checkErasable(ctx, d, *confirm, "the capacity test erases everything on"); err != nil {
+	if err := a.checkErasable(ctx, d, *confirm, *important, "the capacity test erases everything on"); err != nil {
 		return a.fail(err)
 	}
 	pr := &progress{a: a}
@@ -196,6 +172,7 @@ func (a *App) jsonCapacity(ctx context.Context, args []string) int {
 	fs := a.jsonFlags("capacity")
 	confirm := fs.String("confirm", "", "")
 	noFormat := fs.Bool("no-format", false, "")
+	important := fs.Bool("important", false, "")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil || len(pos) != 1 {
 		return a.streamFail(s, errors.New("usage: smartdisk capacity --json <disk> -confirm <disk> [-no-format]"), 2)
@@ -207,7 +184,7 @@ func (a *App) jsonCapacity(ctx context.Context, args []string) int {
 	if !a.root() {
 		return a.streamFail(s, errors.New("the capacity test needs administrator rights for raw device access"), 1)
 	}
-	if err := a.checkErasable(ctx, d, *confirm, "the capacity test erases everything on"); err != nil {
+	if err := a.checkErasable(ctx, d, *confirm, *important, "the capacity test erases everything on"); err != nil {
 		return a.streamFail(s, err, 1)
 	}
 	at := a.Now().Add(-ProgressInterval)
