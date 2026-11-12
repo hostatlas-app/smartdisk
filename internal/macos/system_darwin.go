@@ -64,6 +64,8 @@ func (s *System) OpenRawWrite(d *disk.Disk) (cli.RawWritable, error) {
 	return os.OpenFile("/dev/r"+d.ID, os.O_RDWR, 0)
 }
 
+func (s *System) Format(id string, size int64) error { return Volumes{Run: Exec}.Format(id, size) }
+
 func (s *System) Volumes() sat.Volumes { return Volumes{Run: Exec} }
 
 func (s *System) Location(ctx context.Context, dir string) (cli.Location, error) {

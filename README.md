@@ -138,6 +138,7 @@ sudo cp smartdisk /usr/local/bin/
 | `sudo smartdisk test disk4` | Read test: 4 GiB at start/end + 120 samples of 128 MiB |
 | `sudo smartdisk test disk4 -full` | Read the entire surface (12 TB HDD ≈ 17 h) |
 | `sudo smartdisk rescue disk4 /Volumes/Backup/disk4.img` | Copy a failing disk to an image, readable parts first (see below) |
+| `sudo smartdisk capacity disk6` | Find out how much a USB stick or memory card really stores – erases it (see below) |
 | `sudo smartdisk repair disk4` | Rewrite the sectors the drive cannot read, so it replaces them (see below) |
 | `sudo smartdisk usb disk12` | SMART directly over USB (experimental, see below) |
 | `smartdisk selftest disk4` | Run the drive's short self-test (≈ 2 min) and show the result (USB disks: with `sudo`) |
@@ -171,7 +172,7 @@ Without a disk argument, smartdisk shows an interactive list. If the output is r
 
 ### Machine-readable output (`--json`)
 
-`list`, `info`, `usb`, `test`, `rescue`, `repair`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
+`list`, `info`, `usb`, `test`, `rescue`, `repair`, `capacity`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
 and handy for scripts. JSON mode never prompts (no picker, no upload question) and keeps the
 exit codes (3 = BAD, 4 = CAUTION, 130 = interrupted).
 
@@ -387,11 +388,31 @@ they are only written as plain files – a symbolic or hard link in their place 
 Open the image read-only with `hdiutil attach -readonly -imagekey diskimage-class=CRawDiskImage <image>`
 and copy the files off.
 
+## Counterfeit sticks and cards (`smartdisk capacity`)
+
+Counterfeit USB sticks and memory cards report more than they store: writes beyond the real size
+are lost, or wrap around and overwrite the start – files seem to copy fine and are broken later.
+`sudo smartdisk capacity <disk>` finds out, the way H2testw and F3 do:
+
+1. Refuses internal disks and the disk of the running system; needs the disk ID as confirmation
+   (typed, or `-confirm <disk>`). **Everything on the disk is erased.**
+2. Writes every 512-byte sector with a stamp – a marker, this run's random seed and the sector's
+   own position – and pseudo-random data derived from both, so a controller cannot compress it.
+3. Reads everything back. A sector with its own stamp is real storage; one with *another*
+   sector's stamp was overwritten by a wrapped write (the distance shows the real size);
+   anything else is lost. The sectors that read back correctly are the real capacity.
+4. Formats the disk as exFAT (`-no-format` leaves it empty) – a counterfeit one only up to where
+   it really stores, so it can be used without losing data; the rest stays unused.
+
+The result is documented as SmartDisk read it back: reported size, real size, overwritten and lost
+bytes, first problem. A full test writes and reads the whole disk once each – a 32 GB stick on
+USB 2 takes about an hour.
+
 ## Repairing unreadable sectors (`smartdisk repair`)
 
 A sector a drive cannot read is *pending* (SMART attribute 197): the drive waits for it to be
 written, then finds it fine again or replaces it with a spare. Its contents are lost either way.
-`sudo smartdisk repair <disk>` gets that done – the only smartdisk command that writes to a disk:
+`sudo smartdisk repair <disk>` gets that done – it writes only to sectors that cannot be read:
 
 1. Checks first: the disk must not hold the running system, and the repair must be confirmed
    (typing the disk ID, or `-confirm <disk>` for scripts and the app).
@@ -459,6 +480,7 @@ separately tested packages under `internal/`:
 | `readtest` | Read-test engine on `io.ReaderAt` with an injected clock |
 | `rescue` | Rescue engine (ddrescue-style passes) and the ddrescue mapfile format |
 | `repair` | Rewriting unreadable sectors, and only those |
+| `capacity` | Counterfeit test: stamped write, read back, real capacity |
 | `selftest` | Drive self-tests: start, progress, abort, result |
 | `pdf` | Small built-in PDF writer |
 | `cloud` | Cloud payload, upload, lookup |

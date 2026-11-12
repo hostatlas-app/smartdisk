@@ -406,6 +406,27 @@ type RepairSpot struct {
 	Error   string `json:"error,omitempty"` // the write failed
 }
 
+// Capacity is the result of `smartdisk capacity`: how much a disk really
+// stores, as SmartDisk read it back.
+type Capacity struct {
+	SizeBytes        int64   `json:"size_bytes"`        // what the disk reports
+	GoodBytes        int64   `json:"good_bytes"`        // written and read back correctly
+	UsableBytes      int64   `json:"usable_bytes"`      // usable without losing data (whole MiB)
+	OverwrittenBytes int64   `json:"overwritten_bytes"` // held another sector's data: writes wrapped around
+	LostBytes        int64   `json:"lost_bytes"`
+	UncheckedBytes   int64   `json:"unchecked_bytes"` // not read back when stopped
+	FirstBad         *int64  `json:"first_bad,omitempty"`
+	WrapBytes        int64   `json:"wrap_bytes,omitempty"` // writes came back after this many bytes
+	WriteFailures    int     `json:"write_failures"`
+	DurationSeconds  float64 `json:"duration_seconds"`
+	Interrupted      bool    `json:"interrupted"`
+	Formatted        bool    `json:"formatted"`
+	FormatError      string  `json:"format_error,omitempty"`
+	Map              string  `json:"map"` // MapCells cells: '+' correct, '-' problem, '~' written, '?' not written
+	Level            string  `json:"level"`
+	Verdict          string  `json:"verdict"`
+}
+
 // Upload is the result of `smartdisk upload --json`.
 type Upload struct {
 	Schema    int      `json:"schema"`
@@ -461,7 +482,7 @@ type Event struct {
 	ReadErrors     int     `json:"read_errors,omitempty"`
 	SlowReads      int     `json:"slow_reads,omitempty"`
 	BadBytes       int64   `json:"bad_bytes,omitempty"` // rescue: unreadable so far
-	// rescue: the disk in MapCells equal stretches, one character each –
+	// rescue and capacity: the disk in MapCells equal stretches, one character each –
 	// '+' rescued, '~' partly rescued, '?' not read yet, '*' damaged and
 	// still to be read sector by sector, '-' holds an unreadable sector –
 	// and the byte the last read reached.
@@ -476,6 +497,7 @@ type Event struct {
 	ReadTest *ReadTest `json:"read_test,omitempty"`
 	Rescue   *Rescue   `json:"rescue,omitempty"`
 	Repair   *Repair   `json:"repair,omitempty"`
+	Capacity *Capacity `json:"capacity,omitempty"`
 
 	// error
 	Error string `json:"error,omitempty"`

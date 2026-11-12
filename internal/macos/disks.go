@@ -272,3 +272,18 @@ func (v Volumes) Mount(id string) error {
 	_, err := v.Run(context.Background(), "diskutil", "mountDisk", id)
 	return err
 }
+
+// FormatName is the name of the volume a formatted disk gets.
+const FormatName = "Untitled"
+
+// Format erases a disk and creates one exFAT volume (MBR, as USB sticks and
+// cards expect). With size > 0 the volume only covers the first size bytes
+// and the rest stays unused – for a counterfeit stick, the part that exists.
+func (v Volumes) Format(id string, size int64) error {
+	args := []string{"eraseDisk", "ExFAT", FormatName, "MBR", id}
+	if size > 0 {
+		args = []string{"partitionDisk", id, "2", "MBR", "ExFAT", FormatName, fmt.Sprintf("%dB", size), "Free Space", "UNUSED", "R"}
+	}
+	_, err := v.Run(context.Background(), "diskutil", args...)
+	return err
+}

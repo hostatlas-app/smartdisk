@@ -245,6 +245,22 @@ func TestVolumes(t *testing.T) {
 		t.Errorf("calls %v", f.calls)
 	}
 	var _ sat.Volumes = v
+
+	f = &fakeRun{t: t, extra: map[string]string{
+		"diskutil eraseDisk ExFAT Untitled MBR disk6":                                    "",
+		"diskutil partitionDisk disk6 2 MBR ExFAT Untitled 3145728B Free Space UNUSED R": "",
+	}}
+	v = Volumes{Run: f.run}
+	if err := v.Format("disk6", 0); err != nil {
+		t.Error(err)
+	}
+	if err := v.Format("disk6", 3<<20); err != nil {
+		t.Error(err)
+	}
+	if strings.Join(f.calls, ",") != "diskutil eraseDisk ExFAT Untitled MBR disk6,"+
+		"diskutil partitionDisk disk6 2 MBR ExFAT Untitled 3145728B Free Space UNUSED R" {
+		t.Errorf("calls %v", f.calls)
+	}
 }
 
 func TestExec(t *testing.T) {
