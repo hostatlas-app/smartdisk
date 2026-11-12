@@ -90,6 +90,8 @@ type App struct {
 	Getenv         func(string) string
 	Executable     func() (string, error)
 	Now            func() time.Time
+	// Wait sleeps between watch rounds (nil = a real timer).
+	Wait func(ctx context.Context, d time.Duration) error
 
 	Sys    System
 	DB     func() *drivedb.DB // loaded lazily
@@ -196,6 +198,10 @@ Usage:
   sudo smartdisk rescue <disk> <image file> [-retries N]
                               copy a failing disk to an image, readable parts
                               first (read-only; Ctrl-C stops, run again to continue)
+  smartdisk check [<disk>…] [-usb] [-q]
+                              one line per disk; exit code 3 BAD, 4 CAUTION (for scripts)
+  smartdisk watch [<disk>…] [-every 30m] [-usb] [-exec command]
+                              check again and again, report disks that get worse
   smartdisk selftest [<disk>] [-extended] [-status]
                               run the drive's own self-test (USB disks: with sudo)
   sudo smartdisk usb [<disk>] read SMART directly over USB (experimental;
@@ -273,6 +279,10 @@ func (a *App) Dispatch(ctx context.Context, args []string) int {
 		return a.cmdUpload(ctx, rest)
 	case "lookup":
 		return a.cmdLookup(ctx, rest)
+	case "check":
+		return a.cmdCheck(ctx, rest)
+	case "watch":
+		return a.cmdWatch(ctx, rest)
 	case "update":
 		return a.cmdUpdate(ctx, rest)
 	case "--info", "-i", "about":
