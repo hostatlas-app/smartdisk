@@ -187,7 +187,7 @@ func (a *App) readUSBStream(s *api.Stream, d *disk.Disk) (*smart.Data, error) {
 	var data *smart.Data
 	err := a.Sys.USBSession(d, step, func(dev *sat.Device) error {
 		var err error
-		data, err = a.decodeUSB(dev.ReadSectors(a.drivedb(), step))
+		data, err = a.readOverUSB(d, dev, step)
 		return err
 	})
 	return data, err
@@ -339,6 +339,9 @@ func (a *App) jsonSelftest(ctx context.Context, args []string) int {
 	}
 	if why := a.usbNote(d); why != "" {
 		return a.streamFail(s, errors.New(why), 1)
+	}
+	if a.nvmeBridge(d) {
+		return a.streamFail(s, errNVMeSelfTest, 1)
 	}
 	if !a.root() {
 		return a.streamFail(s, errors.New("self-tests on USB disks need administrator rights"), 1)

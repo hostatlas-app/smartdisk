@@ -339,8 +339,11 @@ func TestUnsupported(t *testing.T) {
 	if got := sat.Unsupported(nil, db); got != "not a USB disk" {
 		t.Errorf("nil: %q", got)
 	}
-	if got := sat.Unsupported(&disk.USB{VendorID: 0x0bda, ProductID: 0x9210}, db); !strings.Contains(got, "Realtek RTL9210") {
-		t.Errorf("Realtek: %q", got)
+	if got := sat.Unsupported(&disk.USB{VendorID: 0x0bda, ProductID: 0x9210}, db); got != "" {
+		t.Errorf("Realtek RTL9210 is supported: %q", got)
+	}
+	if got := sat.Unsupported(&disk.USB{VendorID: 0x174c, ProductID: 0x2362}, db); !strings.Contains(got, "ASMedia ASM2362") {
+		t.Errorf("ASMedia: %q", got)
 	}
 	if got := sat.Unsupported(&disk.USB{VendorID: 0x1058, ProductID: 0x25a3}, db); got != "" {
 		t.Errorf("WD Elements: %q", got)

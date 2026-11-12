@@ -371,12 +371,13 @@ func (d *Device) ReadSectors(db *drivedb.DB, logf func(string, ...any)) (ata.Sec
 	return s, nil
 }
 
-// Unsupported explains why SMART over SAT cannot work for a USB disk, or "".
+// Unsupported explains why SMART over USB cannot work for a USB disk, or
+// "": SAT bridges and Realtek's USB-to-NVMe adapters are supported.
 func Unsupported(u *disk.USB, db *drivedb.DB) string {
 	if u == nil {
 		return "not a USB disk"
 	}
-	if b, ok := db.LookupUSB(u.VendorID, u.ProductID); ok && b.NVMe() {
+	if b, ok := db.LookupUSB(u.VendorID, u.ProductID); ok && b.NVMe() && !b.Realtek() {
 		name := b.Name
 		if name == "" {
 			name = fmt.Sprintf("%04x:%04x", u.VendorID, u.ProductID)

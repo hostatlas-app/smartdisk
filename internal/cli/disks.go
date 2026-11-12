@@ -13,14 +13,19 @@ import (
 	"github.com/hostatlas-app/smartdisk/internal/ata"
 	"github.com/hostatlas-app/smartdisk/internal/disk"
 	"github.com/hostatlas-app/smartdisk/internal/health"
+	"github.com/hostatlas-app/smartdisk/internal/nvme"
 	"github.com/hostatlas-app/smartdisk/internal/report"
 	"github.com/hostatlas-app/smartdisk/internal/sat"
 	"github.com/hostatlas-app/smartdisk/internal/smart"
 	"github.com/hostatlas-app/smartdisk/internal/term"
 )
 
-// SourceUSB is smart.Data.Source for SMART read over USB pass-through.
-const SourceUSB = "USB (ATA PASS-THROUGH)"
+// smart.Data.Source for SMART read over USB: ATA PASS-THROUGH (SAT
+// bridges) or the NVMe pass-through of Realtek's USB-to-NVMe adapters.
+const (
+	SourceUSB     = "USB (ATA PASS-THROUGH)"
+	SourceUSBNVMe = "USB (NVMe PASS-THROUGH)"
+)
 
 func (a *App) cmdList(ctx context.Context) int {
 	disks, err := a.Sys.ListDisks(ctx)
@@ -228,10 +233,41 @@ func (a *App) readUSB(d *disk.Disk) (*smart.Data, error) {
 	var s *smart.Data
 	err := a.Sys.USBSession(d, a.logf, func(dev *sat.Device) error {
 		var err error
-		s, err = a.decodeUSB(dev.ReadSectors(a.drivedb(), a.logf))
+		s, err = a.readOverUSB(d, dev, a.logf)
 		return err
 	})
 	return s, err
+}
+
+// nvmeBridge reports whether a USB disk is an SSD behind a Realtek
+// USB-to-NVMe adapter.
+func (a *App) nvmeBridge(d *disk.Disk) bool {
+	if d.USB == nil {
+		return false
+	}
+	b, ok := a.drivedb().LookupUSB(d.USB.VendorID, d.USB.ProductID)
+	return ok && b.Realtek()
+}
+
+// readOverUSB reads SMART from a USB disk in a session, the NVMe way behind
+// a USB-to-NVMe adapter and the ATA way otherwise.
+func (a *App) readOverUSB(d *disk.Disk, dev *sat.Device, logf func(string, ...any)) (*smart.Data, error) {
+	if a.nvmeBridge(d) {
+		return decodeNVMe(dev.ReadNVMe(logf))
+	}
+	return a.decodeUSB(dev.ReadSectors(a.drivedb(), logf))
+}
+
+func decodeNVMe(identify, health []byte, err error) (*smart.Data, error) {
+	if err != nil {
+		return nil, err
+	}
+	s, err := nvme.Decode(identify, health)
+	if err != nil {
+		return nil, err
+	}
+	s.Source = SourceUSBNVMe
+	return s, nil
 }
 
 func (a *App) decodeUSB(sec ata.Sectors, readErr error) (*smart.Data, error) {

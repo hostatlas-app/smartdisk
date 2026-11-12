@@ -35,6 +35,9 @@ const (
 type Adapter struct {
 	Sectors map[string][]byte // ata.Raw* and devstat keys
 	LogDir  []byte            // GPL directory
+	// NVMe, when set, makes this a Realtek USB-to-NVMe adapter in front of
+	// an SSD with this Identify Controller data and health log.
+	NVMe *NVMeDrive
 
 	// pending data-in and CSW of the current command
 	dataIn []byte
@@ -219,6 +222,9 @@ func (a *Adapter) execute(cdb []byte) ([]byte, error) {
 		a.sense = nil
 		return s, nil
 	}
+	if a.NVMe != nil {
+		return a.NVMe.execute(cdb)
+	}
 	if cdb[0] != 0x85 {
 		return nil, errUnsupported
 	}
@@ -262,4 +268,45 @@ func (a *Adapter) execute(cdb []byte) ([]byte, error) {
 // Device returns a SAT device on the emulated interface.
 func (a *Adapter) Device() *sat.Device {
 	return &sat.Device{T: a, Iface: sat.Interface{Number: 0, In: EpIn, Out: EpOut}}
+}
+
+// NVMeDrive is the SSD behind an emulated Realtek USB-to-NVMe adapter.
+type NVMeDrive struct {
+	Identify, Health []byte
+}
+
+// NewNVMe returns a Realtek adapter in front of an SSD.
+func NewNVMe(identify, health []byte) *Adapter {
+	return &Adapter{NVMe: &NVMeDrive{Identify: identify, Health: health}, Config: BOTConfig()}
+}
+
+// execute answers Realtek's NVMe pass-through like the RTL9210: Identify
+// Controller and the health log, nothing else and no ATA.
+func (n *NVMeDrive) execute(cdb []byte) ([]byte, error) {
+	if cdb[0] != sat.RealtekPassThrough {
+		return nil, errUnsupported
+	}
+	size := int(binary.LittleEndian.Uint16(cdb[1:]))
+	switch {
+	case cdb[3] == sat.NVMeIdentify && cdb[4] == 1 && size == len(n.Identify):
+		return n.Identify, nil
+	case cdb[3] == sat.NVMeGetLogPage && cdb[4] == 2 && size <= 512:
+		return n.Health[:size], nil
+	}
+	return nil, errUnsupported
+}
+
+// NVMeBuffers are the Identify Controller data and health log of a test
+// SSD: 1 TB, 45 °C, 2 % used, 1234 hours, no media errors.
+func NVMeBuffers() (identify, health []byte) {
+	identify, health = make([]byte, 4096), make([]byte, 512)
+	copy(identify[4:], "TESTNVME0001        ")
+	copy(identify[24:], "TEST NVME SSD 1TB                       ")
+	copy(identify[64:], "1B2QEXM7")
+	binary.LittleEndian.PutUint64(identify[280:], 1000204886016)
+	binary.LittleEndian.PutUint16(health[1:], 273+45)
+	health[3], health[4], health[5] = 100, 10, 2
+	binary.LittleEndian.PutUint64(health[112:], 321)
+	binary.LittleEndian.PutUint64(health[128:], 1234)
+	return identify, health
 }
