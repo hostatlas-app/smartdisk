@@ -427,6 +427,14 @@ type Capacity struct {
 	Verdict          string  `json:"verdict"`
 }
 
+// Format is the result of `smartdisk format`.
+type Format struct {
+	FileSystem string `json:"file_system"` // exfat, apfs, hfs, fat32
+	Label      string `json:"label"`       // "Mac OS Extended (Journaled)"
+	Name       string `json:"name"`
+	Scheme     string `json:"scheme"` // GPT or MBR
+}
+
 // Upload is the result of `smartdisk upload --json`.
 type Upload struct {
 	Schema    int      `json:"schema"`
@@ -498,6 +506,7 @@ type Event struct {
 	Rescue   *Rescue   `json:"rescue,omitempty"`
 	Repair   *Repair   `json:"repair,omitempty"`
 	Capacity *Capacity `json:"capacity,omitempty"`
+	Format   *Format   `json:"format,omitempty"`
 
 	// error
 	Error string `json:"error,omitempty"`

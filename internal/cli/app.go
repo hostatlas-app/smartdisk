@@ -77,8 +77,8 @@ type System interface {
 	OpenRaw(d *disk.Disk) (RawDevice, error)
 	// OpenRawWrite opens the raw device for reading and writing (repair, capacity).
 	OpenRawWrite(d *disk.Disk) (RawWritable, error)
-	// Format erases a disk into one exFAT volume over its first size bytes (0 = all).
-	Format(id string, size int64) error
+	// Format erases a disk into one volume.
+	Format(id string, spec disk.FormatSpec) error
 	// Volumes unmounts and mounts the volumes of a disk.
 	Volumes() sat.Volumes
 	// Location tells on which physical disks a directory lies and how much space is free there.
@@ -215,6 +215,8 @@ Usage:
   sudo smartdisk capacity <disk> [-confirm <disk>] [-no-format]
                               find out how much a USB stick or card really stores
                               (erases it, then formats the part that exists as exFAT)
+  smartdisk format <disk> [-fs exfat|apfs|hfs|fat32] [-name NAME]
+                              erase an external disk into one volume (like Disk Utility)
   smartdisk check [<disk>…] [-usb] [-q]
                               one line per disk; exit code 3 BAD, 4 CAUTION (for scripts)
   smartdisk watch [<disk>…] [-every 30m] [-usb] [-exec command]
@@ -302,6 +304,8 @@ func (a *App) Dispatch(ctx context.Context, args []string) int {
 		return a.cmdRepair(ctx, rest)
 	case "capacity":
 		return a.cmdCapacity(ctx, rest)
+	case "format":
+		return a.cmdFormat(ctx, rest)
 	case "check":
 		return a.cmdCheck(ctx, rest)
 	case "watch":

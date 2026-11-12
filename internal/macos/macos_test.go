@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/hostatlas-app/smartdisk/internal/ata"
+	"github.com/hostatlas-app/smartdisk/internal/disk"
 	"github.com/hostatlas-app/smartdisk/internal/drivedb"
 	"github.com/hostatlas-app/smartdisk/internal/plist"
 	"github.com/hostatlas-app/smartdisk/internal/sat"
@@ -249,16 +250,21 @@ func TestVolumes(t *testing.T) {
 	f = &fakeRun{t: t, extra: map[string]string{
 		"diskutil eraseDisk ExFAT Untitled MBR disk6":                                    "",
 		"diskutil partitionDisk disk6 2 MBR ExFAT Untitled 3145728B Free Space UNUSED R": "",
+		"diskutil eraseDisk APFS Backup Disk GPT disk6":                                  "",
 	}}
 	v = Volumes{Run: f.run}
-	if err := v.Format("disk6", 0); err != nil {
+	if err := v.Format("disk6", disk.FormatSpec{FS: disk.ExFAT, Name: "Untitled"}); err != nil {
 		t.Error(err)
 	}
-	if err := v.Format("disk6", 3<<20); err != nil {
+	if err := v.Format("disk6", disk.FormatSpec{FS: disk.ExFAT, Name: "Untitled", Size: 3 << 20}); err != nil {
+		t.Error(err)
+	}
+	if err := v.Format("disk6", disk.FormatSpec{FS: disk.APFS, Name: "Backup Disk"}); err != nil {
 		t.Error(err)
 	}
 	if strings.Join(f.calls, ",") != "diskutil eraseDisk ExFAT Untitled MBR disk6,"+
-		"diskutil partitionDisk disk6 2 MBR ExFAT Untitled 3145728B Free Space UNUSED R" {
+		"diskutil partitionDisk disk6 2 MBR ExFAT Untitled 3145728B Free Space UNUSED R,"+
+		"diskutil eraseDisk APFS Backup Disk GPT disk6" {
 		t.Errorf("calls %v", f.calls)
 	}
 }

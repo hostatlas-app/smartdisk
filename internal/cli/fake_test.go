@@ -102,8 +102,11 @@ func (f *fakeSys) OpenRawWrite(*disk.Disk) (cli.RawWritable, error) {
 	return f.rw, nil
 }
 
-func (f *fakeSys) Format(id string, size int64) error {
-	f.formats = append(f.formats, fmt.Sprintf("%s %d", id, size))
+func (f *fakeSys) Format(id string, spec disk.FormatSpec) error {
+	f.formats = append(f.formats, fmt.Sprintf("%s %d", id, spec.Size))
+	if spec.FS != disk.ExFAT || spec.Name != "Untitled" {
+		f.formats[len(f.formats)-1] += fmt.Sprintf(" %s %q", spec.FS, spec.Name)
+	}
 	return f.formatErr
 }
 

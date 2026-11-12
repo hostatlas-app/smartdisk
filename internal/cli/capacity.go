@@ -20,11 +20,12 @@ import (
 
 const capacityUsage = "Usage: sudo smartdisk capacity <disk> [-confirm <disk>] [-no-format]"
 
-// checkCapacityTarget refuses what must never be overwritten: internal
-// disks and the disk of the running system. Then it wants the disk ID.
-func (a *App) checkCapacityTarget(ctx context.Context, d *disk.Disk, confirm string) error {
+// checkErasable refuses what must never be erased: internal disks and the
+// disk of the running system. Then it wants the disk ID; what says what
+// is done ("the capacity test erases everything on").
+func (a *App) checkErasable(ctx context.Context, d *disk.Disk, confirm, what string) error {
 	if d.Internal {
-		return fmt.Errorf("%s is an internal disk – the capacity test is for USB sticks, memory cards and external disks", d.ID)
+		return fmt.Errorf("%s is an internal disk – only USB sticks, memory cards and external disks can be erased here", d.ID)
 	}
 	loc, err := a.Sys.Location(ctx, "/")
 	if err != nil {
@@ -34,7 +35,7 @@ func (a *App) checkCapacityTarget(ctx context.Context, d *disk.Disk, confirm str
 		return fmt.Errorf("%s holds the running system", d.ID)
 	}
 	if confirm != d.ID {
-		return fmt.Errorf("the capacity test erases everything on %s – confirm it with -confirm %s", d.ID, d.ID)
+		return fmt.Errorf("%s %s – confirm it with -confirm %s", what, d.ID, d.ID)
 	}
 	return nil
 }
@@ -73,7 +74,7 @@ func (a *App) runCapacity(ctx context.Context, d *disk.Disk, format bool, step f
 	} else {
 		step(fmt.Sprintf("Formatting %s as exFAT …", d.ID))
 	}
-	if ferr := a.Sys.Format(d.ID, size); ferr != nil {
+	if ferr := a.Sys.Format(d.ID, disk.FormatSpec{FS: disk.ExFAT, Name: "Untitled", Size: size}); ferr != nil {
 		return res, false, ferr, err
 	}
 	return res, true, nil, err
@@ -125,7 +126,7 @@ func (a *App) cmdCapacity(ctx context.Context, args []string) int {
 		*confirm = line
 		a.println()
 	}
-	if err := a.checkCapacityTarget(ctx, d, *confirm); err != nil {
+	if err := a.checkErasable(ctx, d, *confirm, "the capacity test erases everything on"); err != nil {
 		return a.fail(err)
 	}
 	pr := &progress{a: a}
@@ -206,7 +207,7 @@ func (a *App) jsonCapacity(ctx context.Context, args []string) int {
 	if !a.root() {
 		return a.streamFail(s, errors.New("the capacity test needs administrator rights for raw device access"), 1)
 	}
-	if err := a.checkCapacityTarget(ctx, d, *confirm); err != nil {
+	if err := a.checkErasable(ctx, d, *confirm, "the capacity test erases everything on"); err != nil {
 		return a.streamFail(s, err, 1)
 	}
 	at := a.Now().Add(-ProgressInterval)

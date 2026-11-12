@@ -138,6 +138,7 @@ sudo cp smartdisk /usr/local/bin/
 | `sudo smartdisk test disk4` | Read test: 4 GiB at start/end + 120 samples of 128 MiB |
 | `sudo smartdisk test disk4 -full` | Read the entire surface (12 TB HDD ≈ 17 h) |
 | `sudo smartdisk rescue disk4 /Volumes/Backup/disk4.img` | Copy a failing disk to an image, readable parts first (see below) |
+| `smartdisk format disk6 -fs exfat -name Untitled` | Erase an external disk into one volume: `exfat`, `apfs`, `hfs` (Mac OS Extended) or `fat32` (like Disk Utility's Erase) |
 | `sudo smartdisk capacity disk6` | Find out how much a USB stick or memory card really stores – erases it (see below) |
 | `sudo smartdisk repair disk4` | Rewrite the sectors the drive cannot read, so it replaces them (see below) |
 | `sudo smartdisk usb disk12` | SMART directly over USB (experimental, see below) |
@@ -172,7 +173,7 @@ Without a disk argument, smartdisk shows an interactive list. If the output is r
 
 ### Machine-readable output (`--json`)
 
-`list`, `info`, `usb`, `test`, `rescue`, `repair`, `capacity`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
+`list`, `info`, `usb`, `test`, `rescue`, `repair`, `capacity`, `format`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
 and handy for scripts. JSON mode never prompts (no picker, no upload question) and keeps the
 exit codes (3 = BAD, 4 = CAUTION, 130 = interrupted).
 

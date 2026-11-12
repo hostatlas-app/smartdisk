@@ -84,7 +84,7 @@ func TestCapacityRefusals(t *testing.T) {
 		code int
 		err  string
 	}{
-		{"internal disk", nil, []string{"capacity", "disk0", "-confirm", "disk0"}, 1, "disk0 is an internal disk"},
+		{"internal disk", nil, []string{"capacity", "disk0", "-confirm", "disk0"}, 1, "disk0 is an internal disk – only USB sticks"},
 		{"system disk", func(h *harness) { h.sys.location.Disks = []string{"disk12"} }, nil, 1, "disk12 holds the running system"},
 		{"no location", func(h *harness) { h.sys.locationErr = errors.New("statfs failed") }, nil, 1, "finding the system disk"},
 		{"no confirmation", nil, []string{"capacity", "disk12"}, 1, "confirm it with -confirm disk12"},
