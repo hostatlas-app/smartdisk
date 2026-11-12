@@ -132,6 +132,8 @@ sudo cp smartdisk /usr/local/bin/
 | `smartdisk` | Numbered disk list; choose by number (several separated by spaces, Enter = all) |
 | `smartdisk list` | Short overview: device, size, type, connection, model |
 | `smartdisk info disk4` | Detailed report for one disk (also `disk4s2`, `/dev/disk4`) |
+| `smartdisk check` | One line per disk; the exit code is the worst rating (for scripts and cron, see below) |
+| `smartdisk watch` | Check every 30 minutes and report disks that get worse (see below) |
 | `sudo smartdisk test` | Read test with an interactive disk list |
 | `sudo smartdisk test disk4` | Read test: 4 GiB at start/end + 120 samples of 128 MiB |
 | `sudo smartdisk test disk4 -full` | Read the entire surface (12 TB HDD ≈ 17 h) |
@@ -183,6 +185,29 @@ sudo smartdisk rescue --json disk4 /Volumes/Backup/disk4.img   # step, progress 
 Long-running commands write newline-delimited events (`step`, `progress`, then `result` or
 `error`). The format is versioned (`"schema": 1`); fields are only ever added. The types are
 documented in [`internal/api`](internal/api/api.go).
+
+### Checking from scripts (`check`, `watch`)
+
+`smartdisk check` prints one line per disk and exits with the worst rating – `0` GOOD, `4` CAUTION,
+`3` BAD. Disks without SMART data are listed as UNKNOWN and do not change the exit code. `-q`
+prints only disks that are not GOOD, so a cron job stays silent while everything is fine:
+
+```bash
+smartdisk check -q || echo "a disk needs attention"
+```
+
+`smartdisk watch` checks again and again (`-every 30m`, at least 1 minute) and prints a line when
+a disk gets worse: a lower rating, more reallocated, pending or uncorrectable sectors, transfer
+or media errors, or a temperature at its limit (55 °C for hard disks, 70 °C otherwise, or the
+drive's own lower maximum). Improvements are not reported. `-exec` runs a command with `sh` for
+each such disk, with the disk, its name and what changed as `$1`, `$2` and `$3`:
+
+```bash
+smartdisk watch -exec 'osascript -e "display notification \"$3\" with title \"$2\""'
+```
+
+Both read SMART the macOS way. With `-usb` (and `sudo`), USB disks that support it are read over
+USB instead – that briefly ejects them on every check.
 
 ## HostAtlas SmartDisk Cloud
 
@@ -417,6 +442,7 @@ separately tested packages under `internal/`:
 | `smart` | Common data model (smartctl's JSON layout) |
 | `drivedb` | Attribute definitions and USB bridge types from smartmontools' `drivedb.h` |
 | `health` | GOOD / CAUTION / BAD rating and cross-checks |
+| `watch` | What got worse between two readings (`check` / `watch`) |
 | `report` | Terminal output (golden-file tested) |
 | `readtest` | Read-test engine on `io.ReaderAt` with an injected clock |
 | `rescue` | Rescue engine (ddrescue-style passes) and the ddrescue mapfile format |

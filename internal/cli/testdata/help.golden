@@ -14,6 +14,10 @@ Usage:
   sudo smartdisk repair <disk> [-range START:END]… [-confirm <disk>]
                               rewrite sectors the drive cannot read, so it replaces
                               them (writes only those; their contents are lost)
+  smartdisk check [<disk>…] [-usb] [-q]
+                              one line per disk; exit code 3 BAD, 4 CAUTION (for scripts)
+  smartdisk watch [<disk>…] [-every 30m] [-usb] [-exec command]
+                              check again and again, report disks that get worse
   smartdisk selftest [<disk>] [-extended] [-status]
                               run the drive's own self-test (USB disks: with sudo)
   sudo smartdisk usb [<disk>] read SMART directly over USB (experimental;
