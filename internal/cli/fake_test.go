@@ -77,6 +77,9 @@ type fakeSys struct {
 	rawErr   error
 	brew     string
 	calls    []string
+	// repair
+	rw    *rwDisk
+	rwErr error
 	// rescue
 	location    cli.Location
 	locationErr error
@@ -85,6 +88,57 @@ type fakeSys struct {
 }
 
 func (f *fakeSys) Volumes() sat.Volumes { return fakeVolumes{f} }
+
+func (f *fakeSys) OpenRawWrite(*disk.Disk) (cli.RawWritable, error) {
+	if f.rwErr != nil {
+		return nil, f.rwErr
+	}
+	return f.rw, nil
+}
+
+// rwDisk is a disk with unreadable 512-byte sectors that a write repairs
+// unless they are stuck.
+type rwDisk struct {
+	data   []byte
+	bad    map[int64]bool
+	stuck  map[int64]bool
+	writes []int64
+	werr   error
+	closed bool
+}
+
+func newRWDisk(size int64, bad ...int64) *rwDisk {
+	d := &rwDisk{data: bytes.Repeat([]byte{0xAB}, int(size)), bad: map[int64]bool{}, stuck: map[int64]bool{}}
+	for _, b := range bad {
+		d.bad[b] = true
+	}
+	return d
+}
+
+func (d *rwDisk) ReadAt(p []byte, off int64) (int, error) {
+	for s := off - off%512; s < off+int64(len(p)); s += 512 {
+		if d.bad[s] {
+			return 0, errors.New("input/output error")
+		}
+	}
+	return copy(p, d.data[off:]), nil
+}
+
+func (d *rwDisk) WriteAt(p []byte, off int64) (int, error) {
+	d.writes = append(d.writes, off)
+	if d.werr != nil {
+		return 0, d.werr
+	}
+	copy(d.data[off:], p)
+	for s := off; s < off+int64(len(p)); s += 512 {
+		if !d.stuck[s] {
+			delete(d.bad, s)
+		}
+	}
+	return len(p), nil
+}
+
+func (d *rwDisk) Close() error { d.closed = true; return nil }
 
 func (f *fakeSys) Location(_ context.Context, dir string) (cli.Location, error) {
 	f.calls = append(f.calls, "location "+filepath.Base(dir))

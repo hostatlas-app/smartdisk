@@ -35,6 +35,13 @@ type RawDevice interface {
 	io.Closer
 }
 
+// RawWritable is a raw device opened for writing.
+type RawWritable interface {
+	io.ReaderAt
+	io.WriterAt
+	io.Closer
+}
+
 // Component is one line of the --info component list.
 type Component struct {
 	Name, Status, Detail string
@@ -68,6 +75,8 @@ type System interface {
 	// USBSession takes the USB disk from the OS, runs fn and hands it back.
 	USBSession(d *disk.Disk, logf func(string, ...any), fn func(*sat.Device) error) error
 	OpenRaw(d *disk.Disk) (RawDevice, error)
+	// OpenRawWrite opens the raw device for reading and writing (repair).
+	OpenRawWrite(d *disk.Disk) (RawWritable, error)
 	// Volumes unmounts and mounts the volumes of a disk.
 	Volumes() sat.Volumes
 	// Location tells on which physical disks a directory lies and how much space is free there.
@@ -196,6 +205,9 @@ Usage:
   sudo smartdisk rescue <disk> <image file> [-retries N]
                               copy a failing disk to an image, readable parts
                               first (read-only; Ctrl-C stops, run again to continue)
+  sudo smartdisk repair <disk> [-range START:END]… [-confirm <disk>]
+                              rewrite sectors the drive cannot read, so it replaces
+                              them (writes only those; their contents are lost)
   smartdisk selftest [<disk>] [-extended] [-status]
                               run the drive's own self-test (USB disks: with sudo)
   sudo smartdisk usb [<disk>] read SMART directly over USB (experimental;
@@ -273,6 +285,8 @@ func (a *App) Dispatch(ctx context.Context, args []string) int {
 		return a.cmdUpload(ctx, rest)
 	case "lookup":
 		return a.cmdLookup(ctx, rest)
+	case "repair":
+		return a.cmdRepair(ctx, rest)
 	case "update":
 		return a.cmdUpdate(ctx, rest)
 	case "--info", "-i", "about":
