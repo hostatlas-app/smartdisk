@@ -61,8 +61,20 @@ func (a *App) dispatchJSON(ctx context.Context, cmd string, args []string) (code
 		return a.jsonRescue(ctx, args), true
 	case "repair":
 		return a.jsonRepair(ctx, args), true
+	case "upload":
+		return a.jsonUpload(ctx, args), true
 	}
 	return 0, false
+}
+
+// jsonReport is a disk's report with its capture: the complete report
+// file (the upload format) when the drive reported SMART and an identity.
+func (a *App) jsonReport(d *disk.Disk, s *smart.Data, readErr error) api.Report {
+	r := api.NewReport(d, s, readErr, a.usbNote(d))
+	if body, err := a.payload(d, s, nil); err == nil {
+		r.Capture = string(body)
+	}
+	return r
 }
 
 type jsonError struct {
@@ -131,7 +143,7 @@ func (a *App) jsonInfo(ctx context.Context, args []string) int {
 	worst := health.Unknown
 	for _, d := range disks {
 		s, serr := a.Sys.ReadSMART(ctx, d)
-		r := api.NewReport(d, s, serr, a.usbNote(d))
+		r := a.jsonReport(d, s, serr)
 		worst = max(worst, health.Evaluate(s).Level)
 		out.Reports = append(out.Reports, r)
 	}
@@ -167,7 +179,7 @@ func (a *App) jsonUSB(args []string) int {
 		return a.streamFail(s, fmt.Errorf("%s is not a USB disk", d.ID), 1)
 	}
 	data, err := a.readUSBStream(s, d)
-	r := api.NewReport(d, data, err, a.usbNote(d))
+	r := a.jsonReport(d, data, err)
 	if err != nil && !data.HasSMART() {
 		return a.streamFail(s, err, 1)
 	}
@@ -280,7 +292,7 @@ func (a *App) jsonSelftest(ctx context.Context, args []string) int {
 		return code
 	}
 	result := func(data *smart.Data, err error) int {
-		r := api.NewReport(d, data, err, a.usbNote(d))
+		r := a.jsonReport(d, data, err)
 		s.Emit(api.Event{Type: "result", Report: &r})
 		if !data.HasSMART() {
 			return 1

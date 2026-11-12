@@ -24,9 +24,11 @@ Usage:
                               needs libusb, briefly ejects the disk)
   smartdisk pdf [<disk>…] [-o file.pdf] [-usb] [-cloud]
                               export the report as a PDF file; -cloud also stores
-                              it in the HostAtlas SmartDisk Cloud and prints the report ID
+                              it in the HostAtlas SmartDisk Cloud and prints the report ID;
+                              -from <report.json> renders a saved report instead
   smartdisk upload [<disk>…] [-usb] [-y]
-                              store reports in the HostAtlas SmartDisk Cloud
+                              store reports in the HostAtlas SmartDisk Cloud;
+                              -from <report.json> uploads a saved report byte for byte
   smartdisk lookup <report-id> | <drive-id> | <model> <serial>
                               show a stored report or the history of a drive
   smartdisk install [smartmontools|libusb]
