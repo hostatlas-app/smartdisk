@@ -11,6 +11,9 @@ Usage:
   sudo smartdisk rescue <disk> <image file> [-retries N]
                               copy a failing disk to an image, readable parts
                               first (read-only; Ctrl-C stops, run again to continue)
+  sudo smartdisk repair <disk> [-range START:END]… [-confirm <disk>]
+                              rewrite sectors the drive cannot read, so it replaces
+                              them (writes only those; their contents are lost)
   smartdisk check [<disk>…] [-usb] [-q]
                               one line per disk; exit code 3 BAD, 4 CAUTION (for scripts)
   smartdisk watch [<disk>…] [-every 30m] [-usb] [-exec command]

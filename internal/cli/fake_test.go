@@ -77,6 +77,9 @@ type fakeSys struct {
 	rawErr   error
 	brew     string
 	calls    []string
+	// repair
+	rw    *rwDisk
+	rwErr error
 	// rescue
 	location    cli.Location
 	locationErr error
@@ -85,6 +88,57 @@ type fakeSys struct {
 }
 
 func (f *fakeSys) Volumes() sat.Volumes { return fakeVolumes{f} }
+
+func (f *fakeSys) OpenRawWrite(*disk.Disk) (cli.RawWritable, error) {
+	if f.rwErr != nil {
+		return nil, f.rwErr
+	}
+	return f.rw, nil
+}
+
+// rwDisk is a disk with unreadable 512-byte sectors that a write repairs
+// unless they are stuck.
+type rwDisk struct {
+	data   []byte
+	bad    map[int64]bool
+	stuck  map[int64]bool
+	writes []int64
+	werr   error
+	closed bool
+}
+
+func newRWDisk(size int64, bad ...int64) *rwDisk {
+	d := &rwDisk{data: bytes.Repeat([]byte{0xAB}, int(size)), bad: map[int64]bool{}, stuck: map[int64]bool{}}
+	for _, b := range bad {
+		d.bad[b] = true
+	}
+	return d
+}
+
+func (d *rwDisk) ReadAt(p []byte, off int64) (int, error) {
+	for s := off - off%512; s < off+int64(len(p)); s += 512 {
+		if d.bad[s] {
+			return 0, errors.New("input/output error")
+		}
+	}
+	return copy(p, d.data[off:]), nil
+}
+
+func (d *rwDisk) WriteAt(p []byte, off int64) (int, error) {
+	d.writes = append(d.writes, off)
+	if d.werr != nil {
+		return 0, d.werr
+	}
+	copy(d.data[off:], p)
+	for s := off; s < off+int64(len(p)); s += 512 {
+		if !d.stuck[s] {
+			delete(d.bad, s)
+		}
+	}
+	return len(p), nil
+}
+
+func (d *rwDisk) Close() error { d.closed = true; return nil }
 
 func (f *fakeSys) Location(_ context.Context, dir string) (cli.Location, error) {
 	f.calls = append(f.calls, "location "+filepath.Base(dir))
@@ -208,7 +262,12 @@ var (
 	elementsDisk = &disk.Disk{ID: "disk12", Model: "Elements 25A3", Protocol: "USB", SMARTStatus: "Not Supported",
 		Size: 12000105070592, BlockSize: 512, USB: &disk.USB{Vendor: "Western Digital", Product: "Elements 25A3",
 			Serial: "35514736354D3746", VendorID: 0x1058, ProductID: 0x25a3, Speed: 3}}
-	realtekDisk = &disk.Disk{ID: "disk4", Model: "RTL9210B-CG", Protocol: "USB", SMARTStatus: "Not Supported",
+	// asmediaDisk is an SSD behind a USB-to-NVMe adapter smartdisk cannot pass SMART through.
+	asmediaDisk = &disk.Disk{ID: "disk4", Model: "ASM2362", Protocol: "USB", SMARTStatus: "Not Supported",
+		Size: 1000204886016, BlockSize: 512, SolidState: ptr(true), USB: &disk.USB{Vendor: "ASMedia", Product: "ASM2362",
+			VendorID: 0x174c, ProductID: 0x2362, Speed: 4}}
+	// realtekDisk is an SSD behind a Realtek RTL9210 (NVMe pass-through).
+	realtekDisk = &disk.Disk{ID: "disk6", Model: "RTL9210B-CG", Protocol: "USB", SMARTStatus: "Not Supported",
 		Size: 1000204886016, BlockSize: 512, SolidState: ptr(true), USB: &disk.USB{Vendor: "Realtek", Product: "RTL9210B-CG",
 			VendorID: 0x0bda, ProductID: 0x9210, Speed: 4}}
 )
@@ -316,7 +375,7 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}, cloud: newFakeCloud(t), output: map[string]string{}}
 	h.sys = &fakeSys{t: t,
-		disks:   []*disk.Disk{ssdDisk, sataDisk, elementsDisk, realtekDisk},
+		disks:   []*disk.Disk{ssdDisk, sataDisk, elementsDisk, asmediaDisk},
 		data:    map[string]*smart.Data{"disk0": nvmeData(t), "disk1": elementsData(t)},
 		readErr: map[string]error{"disk12": errors.New("no SMART-capable driver for this disk"), "disk4": errors.New("no SMART-capable driver for this disk")},
 		reads:   map[string][]*smart.Data{},

@@ -84,6 +84,10 @@ func (a *App) cmdSelftest(ctx context.Context, args []string) int {
 		}))
 	}
 
+	if a.nvmeBridge(d) {
+		a.errorln(errNVMeSelfTest.Error() + ".")
+		return 1
+	}
 	if !a.root() {
 		a.errorf("Self-tests on USB disks need root privileges:\n  sudo %s selftest %s\n", a.Prog, d.ID)
 		return 1
@@ -103,6 +107,9 @@ func (a *App) cmdSelftest(ctx context.Context, args []string) int {
 	// question do not keep it ejected.
 	return finish(code)
 }
+
+// errNVMeSelfTest: Realtek's pass-through carries no Device Self-test command.
+var errNVMeSelfTest = errors.New("self-tests cannot be started through a USB-to-NVMe adapter")
 
 func (a *App) showSelfTestState(d *disk.Disk, ops selftest.Ops) int {
 	s, err := ops.Read()

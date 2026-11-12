@@ -326,6 +326,7 @@ type ReadTest struct {
 // Offset is a failed read.
 type Offset struct {
 	Offset int64  `json:"offset"`
+	Bytes  int64  `json:"bytes,omitempty"` // length of the failed read
 	Error  string `json:"error"`
 }
 
@@ -370,6 +371,36 @@ type Area struct {
 
 // MaxBadAreas limits the bad areas listed in a Rescue.
 const MaxBadAreas = 1000
+
+// Repair is the result of `smartdisk repair`.
+type Repair struct {
+	CheckedBytes int64        `json:"checked_bytes"`
+	TotalBytes   int64        `json:"total_bytes"`
+	Repaired     int          `json:"repaired"`   // rewritten, and readable now
+	Unrepaired   int          `json:"unrepaired"` // still unreadable after the write
+	Weak         int          `json:"weak"`       // failed once, then read – left alone
+	Spots        []RepairSpot `json:"spots"`      // at most MaxBadAreas
+	SpotsTotal   int          `json:"spots_total"`
+	// The drive's counters before and after, when SMART can be read.
+	PendingBefore     *int64  `json:"pending_before,omitempty"`
+	PendingAfter      *int64  `json:"pending_after,omitempty"`
+	ReallocatedBefore *int64  `json:"reallocated_before,omitempty"`
+	ReallocatedAfter  *int64  `json:"reallocated_after,omitempty"`
+	DurationSeconds   float64 `json:"duration_seconds"`
+	Interrupted       bool    `json:"interrupted"`
+	Level             string  `json:"level"`
+	Verdict           string  `json:"verdict"`
+	Error             string  `json:"error,omitempty"` // why it stopped early (not set when interrupted)
+}
+
+// RepairSpot is one place that could not be read.
+type RepairSpot struct {
+	Offset  int64  `json:"offset"`
+	Bytes   int64  `json:"bytes"`
+	Outcome string `json:"outcome"`         // "repaired", "unrepaired" or "weak"
+	Zeroed  int    `json:"zeroed_sectors"`  // sectors that became zeros
+	Error   string `json:"error,omitempty"` // the write failed
+}
 
 // MapCells is the length of a rescue progress event's map.
 const MapCells = 320
@@ -417,11 +448,15 @@ type Event struct {
 	// and the byte the last read reached.
 	Map      string `json:"map,omitempty"`
 	Position int64  `json:"position,omitempty"`
+	// repair: places rewritten so far, and those still unreadable.
+	Repaired   int `json:"repaired,omitempty"`
+	Unrepaired int `json:"unrepaired,omitempty"`
 
 	// result
 	Report   *Report   `json:"report,omitempty"`
 	ReadTest *ReadTest `json:"read_test,omitempty"`
 	Rescue   *Rescue   `json:"rescue,omitempty"`
+	Repair   *Repair   `json:"repair,omitempty"`
 
 	// error
 	Error string `json:"error,omitempty"`
@@ -469,7 +504,7 @@ func NewReadTest(res *readtest.Result) *ReadTest {
 		rt.Mode = "full"
 	}
 	for _, e := range res.Errors {
-		rt.ReadErrors = append(rt.ReadErrors, Offset{e.Offset, e.Err.Error()})
+		rt.ReadErrors = append(rt.ReadErrors, Offset{e.Offset, e.Length, e.Err.Error()})
 	}
 	rt.SlowReads = append(rt.SlowReads, res.Slow...)
 	for _, s := range res.Sections {

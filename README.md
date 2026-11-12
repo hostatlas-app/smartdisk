@@ -138,6 +138,7 @@ sudo cp smartdisk /usr/local/bin/
 | `sudo smartdisk test disk4` | Read test: 4 GiB at start/end + 120 samples of 128 MiB |
 | `sudo smartdisk test disk4 -full` | Read the entire surface (12 TB HDD ≈ 17 h) |
 | `sudo smartdisk rescue disk4 /Volumes/Backup/disk4.img` | Copy a failing disk to an image, readable parts first (see below) |
+| `sudo smartdisk repair disk4` | Rewrite the sectors the drive cannot read, so it replaces them (see below) |
 | `sudo smartdisk usb disk12` | SMART directly over USB (experimental, see below) |
 | `smartdisk selftest disk4` | Run the drive's short self-test (≈ 2 min) and show the result (USB disks: with `sudo`) |
 | `smartdisk selftest disk4 -extended` | Start the extended self-test (whole surface); `-wait` waits, `-status` shows progress, `-abort` stops it (USB) |
@@ -169,7 +170,7 @@ Without a disk argument, smartdisk shows an interactive list. If the output is r
 
 ### Machine-readable output (`--json`)
 
-`list`, `info`, `usb`, `test`, `rescue` and `selftest` accept `--json` – the interface the macOS app uses,
+`list`, `info`, `usb`, `test`, `rescue`, `repair` and `selftest` accept `--json` – the interface the macOS app uses,
 and handy for scripts. JSON mode never prompts (no picker, no upload question) and keeps the
 exit codes (3 = BAD, 4 = CAUTION, 130 = interrupted).
 
@@ -374,6 +375,28 @@ they are only written as plain files – a symbolic or hard link in their place 
 Open the image read-only with `hdiutil attach -readonly -imagekey diskimage-class=CRawDiskImage <image>`
 and copy the files off.
 
+## Repairing unreadable sectors (`smartdisk repair`)
+
+A sector a drive cannot read is *pending* (SMART attribute 197): the drive waits for it to be
+written, then finds it fine again or replaces it with a spare. Its contents are lost either way.
+`sudo smartdisk repair <disk>` gets that done – the only smartdisk command that writes to a disk:
+
+1. Checks first: the disk must not hold the running system, and the repair must be confirmed
+   (typing the disk ID, or `-confirm <disk>` for scripts and the app).
+2. Unmounts the disk's volumes – nothing else may write meanwhile – and mounts them again at
+   the end.
+3. Reads the disk (or only `-range START:END`, in bytes, repeatable) in 1 MiB steps. A failed
+   read is checked again in 4 KiB units; a unit that reads on one of three further tries is
+   left alone and reported as weak.
+4. Only a unit that keeps failing is written: its unreadable 512-byte sectors as zeros, its
+   readable ones with their own contents. Then it is read back.
+5. Shows the drive's pending and reallocated counts before and after.
+
+Readable data is never changed. A file that lay on a rewritten sector has zeros there – it was
+damaged already. More than 1000 such places stop the repair: such a disk needs a
+[rescue copy](#rescuing-a-failing-disk-smartdisk-rescue), not repairs. Copy important data off
+first either way: a disk with unreadable sectors may fail completely.
+
 ## SMART over USB (`smartdisk usb`, experimental)
 
 macOS only offers SMART through Apple's own interfaces for internal or directly attached
@@ -389,15 +412,20 @@ the IORegistry for USB disks.
 3. Speak USB Bulk-Only Transport directly and wrap ATA commands in SCSI
    *ATA PASS-THROUGH (16)* (SAT). Only **read commands** are sent: IDENTIFY DEVICE,
    SMART READ DATA, SMART READ THRESHOLDS, SMART READ LOG (self-test and error log).
+   Behind a Realtek USB-to-NVMe adapter it uses Realtek's NVMe pass-through instead
+   (vendor SCSI command `0xE4`, smartmontools' `-d sntrealtek`): IDENTIFY CONTROLLER and
+   the SMART / Health log.
 4. Hand the disk back to macOS – also on errors or Ctrl-C; macOS remounts it.
 
 Attribute names and raw-value formats (e.g. power-on time stored in minutes on some models)
 are read at runtime from the `drivedb.h` of the installed smartmontools.
 
 Tested with: WD Elements 12 TB (`1058:25a3`, WDC WD120EDBZ). Works with USB-to-SATA adapters
-that support Bulk-Only and SAT (most current hard-disk enclosures). **Not supported yet:**
-UAS-only adapters and USB-to-NVMe adapters (e.g. Realtek RTL9210, JMicron JMS583,
-ASMedia ASM2362) – these need vendor-specific commands.
+that support Bulk-Only and SAT (most current hard-disk enclosures). Realtek RTL9210 / RTL9220
+USB-to-NVMe adapters are supported following smartmontools' implementation and tested against
+an emulated adapter, not yet against real hardware; self-tests cannot be started through them.
+**Not supported yet:** UAS-only adapters and other USB-to-NVMe adapters (e.g. JMicron JMS583,
+ASMedia ASM2362) – each needs its own vendor-specific commands.
 
 ## Source layout
 
@@ -418,6 +446,7 @@ separately tested packages under `internal/`:
 | `report` | Terminal output (golden-file tested) |
 | `readtest` | Read-test engine on `io.ReaderAt` with an injected clock |
 | `rescue` | Rescue engine (ddrescue-style passes) and the ddrescue mapfile format |
+| `repair` | Rewriting unreadable sectors, and only those |
 | `selftest` | Drive self-tests: start, progress, abort, result |
 | `pdf` | Small built-in PDF writer |
 | `cloud` | Cloud payload, upload, lookup |

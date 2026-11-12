@@ -164,8 +164,14 @@ func TestLookupUSB(t *testing.T) {
 	}
 	// Without drivedb.h the fallback list still recognizes NVMe bridges.
 	empty := New("")
-	if b, ok := empty.LookupUSB(0x0bda, 0x9210); !ok || !b.NVMe() || b.Name != "Realtek RTL9210" {
+	if b, ok := empty.LookupUSB(0x0bda, 0x9210); !ok || !b.NVMe() || !b.Realtek() || b.Name != "Realtek RTL9210" {
 		t.Errorf("fallback: %+v %v", b, ok)
+	}
+	if b, _ := empty.LookupUSB(0x0bda, 0x9211); !b.NVMe() || b.Realtek() {
+		t.Errorf("RTL9211 may be NVMe or SATA: %+v", b)
+	}
+	if b, _ := db.LookupUSB(0x0bda, 0x9210); !b.Realtek() {
+		t.Errorf("drivedb.h: %+v", b)
 	}
 	if _, ok := empty.LookupUSB(0x152d, 0x0567); ok {
 		t.Error("JMS567 (SATA) must not be in the NVMe fallback list")

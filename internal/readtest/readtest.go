@@ -87,6 +87,7 @@ type Event struct {
 // ReadError is a failed read.
 type ReadError struct {
 	Offset int64
+	Length int64 // bytes of the failed read; the bad sector is somewhere in it
 	Err    error
 }
 
@@ -161,9 +162,9 @@ func (rn *runner) readRange(off, length int64, tick func(done int64)) error {
 		}
 		switch {
 		case err != nil && (!errors.Is(err, io.EOF) || int64(got) != n):
-			res.Errors = append(res.Errors, ReadError{pos, err})
+			res.Errors = append(res.Errors, ReadError{pos, n, err})
 		case err == nil && int64(got) != n:
-			res.Errors = append(res.Errors, ReadError{pos, io.ErrUnexpectedEOF})
+			res.Errors = append(res.Errors, ReadError{pos, n, io.ErrUnexpectedEOF})
 		}
 		res.BytesRead += n
 		pos += n

@@ -48,7 +48,7 @@ func TestJSONList(t *testing.T) {
 		t.Fatal(err)
 	}
 	if l.Schema != 1 || len(l.Disks) != 4 || l.Disks[2].USB == nil || !l.Disks[2].USB.SMARTOverUSB ||
-		l.Disks[3].USB.SMARTOverUSB || !strings.Contains(l.Disks[3].USB.Unsupported, "RTL9210") {
+		l.Disks[3].USB.SMARTOverUSB || !strings.Contains(l.Disks[3].USB.Unsupported, "ASM2362") {
 		t.Errorf("%+v", l)
 	}
 	if h.stderr.Len() != 0 {
