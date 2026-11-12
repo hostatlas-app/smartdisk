@@ -72,10 +72,10 @@ func (a *App) prepareRescue(ctx context.Context, d *disk.Disk, path, owner strin
 		if !imgInfo.Mode().IsRegular() || imgInfo.Size() != d.Size {
 			return nil, fmt.Errorf("%s is not an image of %s (%s)", j.image, d.ID, term.Bytes(float64(d.Size)))
 		}
-		if j.img, err = os.OpenFile(j.image, os.O_RDWR|syscall.O_NOFOLLOW, 0); err != nil {
+		if j.img, err = openOwnFile(j.image, os.O_RDWR, 0); err != nil {
 			return nil, err
 		}
-		f, err := os.Open(j.mapPath)
+		f, err := os.OpenFile(j.mapPath, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 		if err == nil {
 			j.m, err = rescue.ReadMap(f, d.Size)
 			_ = f.Close()
@@ -96,12 +96,12 @@ func (a *App) prepareRescue(ctx context.Context, d *disk.Disk, path, owner strin
 			return nil, fmt.Errorf("not enough free space for the image: it needs %s, %s is free",
 				term.Bytes(float64(d.Size)), term.Bytes(float64(loc.Free)))
 		}
-		if j.img, err = os.OpenFile(j.image, os.O_RDWR|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600); err != nil {
+		if j.img, err = openOwnFile(j.image, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600); err != nil {
 			return nil, err
 		}
 		j.m = rescue.NewMap(d.Size)
 		if err = j.img.Truncate(d.Size); err == nil {
-			err = j.chown(j.image)
+			err = j.chown(j.img)
 		}
 		if err == nil {
 			err = j.save(j.m) // so the rescue can be continued from the first moment
@@ -145,11 +145,36 @@ func (a *App) rescueOwner(owner string) (uid, gid int, err error) {
 	return uid, gid, nil
 }
 
-func (j *rescueJob) chown(path string) error {
+// openOwnFile opens a file the rescue writes to – as root, in a folder of
+// the user. It must be a regular file with no other name: a symbolic link
+// is not followed, and a hard link to a file elsewhere (which the user may
+// not write) is refused, so the rescue never writes anywhere else.
+func openOwnFile(path string, flag int, perm os.FileMode) (*os.File, error) {
+	f, err := os.OpenFile(path, flag|syscall.O_NOFOLLOW, perm)
+	if err != nil {
+		return nil, err
+	}
+	fi, err := f.Stat()
+	if err == nil {
+		st, ok := fi.Sys().(*syscall.Stat_t)
+		if !fi.Mode().IsRegular() || !ok || st.Nlink != 1 {
+			err = fmt.Errorf("%s is not a plain file (it is a link or special file)", path)
+		}
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// chown gives a file to the user, through the open file (never by path,
+// which could be swapped in the meantime).
+func (j *rescueJob) chown(f *os.File) error {
 	if j.uid < 0 {
 		return nil
 	}
-	return os.Lchown(path, j.uid, j.gid)
+	return f.Chown(j.uid, j.gid)
 }
 
 // save writes the map next to the image: the image's data first (so the
@@ -159,20 +184,25 @@ func (j *rescueJob) save(m *rescue.Map) error {
 	if err := j.img.Sync(); err != nil {
 		return fmt.Errorf("saving the image: %w", err)
 	}
+	// Always a new file: whatever has this name (a leftover, or a link
+	// someone placed there) is removed, never written through.
 	tmp := j.mapPath + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o600)
+	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("saving the map: %w", err)
+	}
+	f, err := openOwnFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return fmt.Errorf("saving the map: %w", err)
 	}
 	err = m.Write(f, j.version)
 	if err == nil {
+		err = j.chown(f)
+	}
+	if err == nil {
 		err = f.Sync()
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
-	}
-	if err == nil {
-		err = j.chown(tmp)
 	}
 	if err == nil {
 		err = os.Rename(tmp, j.mapPath)

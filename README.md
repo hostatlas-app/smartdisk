@@ -344,7 +344,8 @@ nothing changes while it is copied, and mounted again afterwards.
 
 smartdisk refuses an image on the disk being rescued (APFS volumes are traced back to their
 physical disk), an image without enough free space, and an existing image without its map. The
-image (mode 0600 – it holds everything on the disk) and the map belong to the user who ran sudo.
+image (mode 0600 – it holds everything on the disk) and the map belong to the user who ran sudo;
+they are only written as plain files – a symbolic or hard link in their place is refused or replaced.
 Open the image read-only with `hdiutil attach -readonly -imagekey diskimage-class=CRawDiskImage <image>`
 and copy the files off.
 

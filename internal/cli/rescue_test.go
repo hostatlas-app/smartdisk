@@ -137,7 +137,16 @@ func TestRescueRefusesUnsafeDestinations(t *testing.T) {
 			_ = os.Symlink(img+".target", img)
 			_ = os.WriteFile(img+".map", nil, 0o644)
 		}, "is not an image of disk0"},
-		{"map not writable", func(_ *harness, img string) { _ = os.Mkdir(img+".map.tmp", 0o755) }, "saving the map"},
+		{"map not writable", func(_ *harness, img string) {
+			_ = os.Mkdir(img+".map.tmp", 0o755)
+			_ = os.WriteFile(filepath.Join(img+".map.tmp", "x"), nil, 0o644)
+		}, "saving the map"},
+		{"image hard link", func(_ *harness, img string) {
+			other := filepath.Join(filepath.Dir(img), "elsewhere")
+			_ = os.WriteFile(other, make([]byte, 16*MiB), 0o644)
+			_ = os.Link(other, img)
+			_ = os.WriteFile(img+".map", nil, 0o644)
+		}, "is not a plain file"},
 		{"unmount", func(h *harness, _ string) { h.sys.unmountErr = errors.New("busy") }, "disk0 could not be unmounted – quit the apps that use it"},
 		{"raw", func(h *harness, _ string) {
 			h.sys.rawErr = &os.PathError{Op: "open", Path: "/dev/rdisk0", Err: syscall.EPERM}
@@ -299,6 +308,28 @@ func TestRescueSaveFailsMidway(t *testing.T) {
 				t.Errorf("exit %d: %s", code, h.out())
 			}
 		})
+	}
+}
+
+// A link someone placed where the temporary map goes is replaced, not
+// written through.
+func TestRescueNeverWritesThroughLinks(t *testing.T) {
+	for _, link := range []func(oldname, newname string) error{os.Link, os.Symlink} {
+		h, img := rescueHarness(t)
+		victim := filepath.Join(filepath.Dir(img), "victim")
+		if err := os.WriteFile(victim, []byte("keep me"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := link(victim, img+".map.tmp"); err != nil {
+			t.Fatal(err)
+		}
+		h.expect(t, h.run("rescue", "disk0", img), 0, nil, nil)
+		if got, _ := os.ReadFile(victim); string(got) != "keep me" {
+			t.Errorf("victim changed: %q", got)
+		}
+		if fi, err := os.Stat(img); err != nil || fi.Mode().Perm() != 0o600 {
+			t.Errorf("image mode %v (%v)", fi.Mode(), err)
+		}
 	}
 }
 
