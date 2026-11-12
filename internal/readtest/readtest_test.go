@@ -168,7 +168,7 @@ func TestReadErrorsAreBad(t *testing.T) {
 		return nil
 	}
 	res := run(t, s, smallCfg(size))
-	if len(res.Errors) != 1 || res.Errors[0].Offset != 0 || !errors.Is(res.Errors[0].Err, bad) {
+	if len(res.Errors) != 1 || res.Errors[0].Offset != 0 || res.Errors[0].Length != ReadLen || !errors.Is(res.Errors[0].Err, bad) {
 		t.Fatalf("errors %+v", res.Errors)
 	}
 	if res.Level != health.Bad || !strings.Contains(res.Verdict, "read errors") {

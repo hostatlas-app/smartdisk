@@ -60,6 +60,10 @@ func (s *System) OpenRaw(d *disk.Disk) (cli.RawDevice, error) {
 	return os.OpenFile("/dev/r"+d.ID, os.O_RDONLY, 0)
 }
 
+func (s *System) OpenRawWrite(d *disk.Disk) (cli.RawWritable, error) {
+	return os.OpenFile("/dev/r"+d.ID, os.O_RDWR, 0)
+}
+
 func (s *System) Volumes() sat.Volumes { return Volumes{Run: Exec} }
 
 func (s *System) Location(ctx context.Context, dir string) (cli.Location, error) {

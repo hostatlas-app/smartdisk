@@ -148,7 +148,7 @@ func TestNewReadTest(t *testing.T) {
 	res := &readtest.Result{
 		Config:    readtest.Config{Size: 1 << 30, BlockSize: 512, Samples: 3, ChunkMiB: 1, Slow: 500 * time.Millisecond},
 		BytesRead: 3 << 20, Busy: time.Second, Elapsed: 2 * time.Second,
-		Errors: []readtest.ReadError{{Offset: 4096, Err: errors.New("input/output error")}},
+		Errors: []readtest.ReadError{{Offset: 4096, Length: 4 << 20, Err: errors.New("input/output error")}},
 		Slow:   []int64{8192}, Longest: 900 * time.Millisecond,
 		Sections: []readtest.Section{{Label: "Sequential, start", Bytes: 1 << 20, Rate: 2e8}},
 		Rates:    []float64{2e8, 5e7, 2e8}, RateOffsets: []int64{0, 1 << 29, 1<<30 - 1<<20},
@@ -156,7 +156,7 @@ func TestNewReadTest(t *testing.T) {
 		Level: health.Bad, Verdict: "read errors found",
 	}
 	rt := NewReadTest(res)
-	if rt.Mode != "samples" || rt.AvgBytesPerSec != 3<<20 || len(rt.ReadErrors) != 1 || rt.ReadErrors[0].Error != "input/output error" ||
+	if rt.Mode != "samples" || rt.AvgBytesPerSec != 3<<20 || len(rt.ReadErrors) != 1 || rt.ReadErrors[0].Error != "input/output error" || rt.ReadErrors[0].Bytes != 4<<20 ||
 		len(rt.Rates) != 3 || rt.Rates[1].Offset != 1<<29 || len(rt.Dips) != 1 || !rt.DipsEvaluated || rt.Level != "BAD" || rt.LongestReadMs != 900 {
 		t.Errorf("%+v", rt)
 	}
