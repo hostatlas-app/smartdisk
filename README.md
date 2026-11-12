@@ -146,6 +146,7 @@ sudo cp smartdisk /usr/local/bin/
 | `sudo smartdisk pdf -usb` | PDF including SMART of USB disks read over USB |
 | `smartdisk pdf -cloud` | PDF whose reports are also stored in the cloud; the report ID is printed in the PDF |
 | `smartdisk upload` | Store reports in the HostAtlas SmartDisk Cloud (`-usb` for USB disks, `-y` skips the prompt) |
+| `smartdisk pdf -from report.json` / `smartdisk upload -from report.json` | PDF of a saved report / upload it byte for byte (see below) |
 | `smartdisk lookup HA-XXXXX-XXXXX` | Show a stored report |
 | `smartdisk lookup HD-XXXXX-XXXXX` | Show the report history of a drive (by drive ID) |
 | `smartdisk lookup "<model>" <serial>` | Show the report history of a drive (by model and serial) |
@@ -170,7 +171,7 @@ Without a disk argument, smartdisk shows an interactive list. If the output is r
 
 ### Machine-readable output (`--json`)
 
-`list`, `info`, `usb`, `test`, `rescue`, `repair` and `selftest` accept `--json` – the interface the macOS app uses,
+`list`, `info`, `usb`, `test`, `rescue`, `repair`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
 and handy for scripts. JSON mode never prompts (no picker, no upload question) and keeps the
 exit codes (3 = BAD, 4 = CAUTION, 130 = interrupted).
 
@@ -180,6 +181,17 @@ smartdisk info --json disk0                 # {"schema":1,"reports":[…]}
 sudo smartdisk usb --json disk4             # one event per line: step …, result
 sudo smartdisk test --json disk4 -full      # progress … (≤ 4 per second), result
 sudo smartdisk rescue --json disk4 /Volumes/Backup/disk4.img   # step, progress …, result
+```
+
+Every report in `info --json` (and in the results of `usb` and `selftest`) carries `capture`: the
+complete report file – the cloud upload format with the unmodified sectors – as a string. Saved as
+a `.json` file, it can be turned into a PDF later or uploaded, without reading the disk again (a USB
+disk is not ejected again):
+
+```bash
+smartdisk pdf -from report.json -o report.pdf     # decodes the sectors again, exactly as read
+smartdisk upload -from report.json                # uploads the file byte for byte
+smartdisk upload --json -from report.json         # {"schema":1,"id":"HA-…","state":"stored",…}
 ```
 
 Long-running commands write newline-delimited events (`step`, `progress`, then `result` or

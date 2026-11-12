@@ -288,7 +288,7 @@ func TestUpload(t *testing.T) {
 
 	h = newHarness(t).interactive("n\n")
 	h.expect(t, h.run("upload", "disk0"), 0, []string{"will be stored permanently in the HostAtlas SmartDisk Cloud (" + h.cloud.srv.URL + ")",
-		"disk0  APPLE SSD AP0512Z  serial TESTSERIAL0001", "Nothing uploaded."}, nil)
+		"disk0 · APPLE SSD AP0512Z  serial TESTSERIAL0001", "Nothing uploaded."}, nil)
 	if len(h.cloud.uploads) != 0 {
 		t.Error("uploaded after no")
 	}

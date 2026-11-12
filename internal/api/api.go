@@ -154,6 +154,10 @@ type Report struct {
 	Values        Values     `json:"values"`
 	Attributes    []Attr     `json:"attributes"`
 	SelfTests     []SelfTest `json:"self_tests"`
+	// Capture is the complete report file – the cloud upload format with the
+	// unmodified sectors – as a string, so it can be saved byte for byte and
+	// handed to `pdf -from` or `upload -from`. Empty without SMART identity.
+	Capture string `json:"capture,omitempty"`
 }
 
 // Drive is what the drive says about its hardware and features.
@@ -400,6 +404,21 @@ type RepairSpot struct {
 	Outcome string `json:"outcome"`         // "repaired", "unrepaired" or "weak"
 	Zeroed  int    `json:"zeroed_sectors"`  // sectors that became zeros
 	Error   string `json:"error,omitempty"` // the write failed
+}
+
+// Upload is the result of `smartdisk upload --json`.
+type Upload struct {
+	Schema    int      `json:"schema"`
+	ID        string   `json:"id"`
+	URL       string   `json:"url"`
+	DriveID   string   `json:"drive_id,omitempty"`
+	DriveURL  string   `json:"drive_url,omitempty"`
+	SHA256    string   `json:"sha256"`
+	State     string   `json:"state"` // "stored", "duplicate" or "limited" (the drive's latest report)
+	Reports   int      `json:"drive_reports"`
+	FirstSeen string   `json:"drive_first_seen,omitempty"`
+	Flags     []string `json:"flags"`
+	Warnings  []string `json:"warnings"` // the flags explained
 }
 
 // MapCells is the length of a rescue progress event's map.

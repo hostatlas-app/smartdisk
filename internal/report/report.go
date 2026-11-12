@@ -121,7 +121,10 @@ func (p Printer) Report(in Input) health.Result {
 	if s != nil && s.ModelName != "" {
 		model = s.ModelName
 	}
-	p.Header(d.ID + " · " + model)
+	if d.ID != "" { // a saved report has no device
+		model = d.ID + " · " + model
+	}
+	p.Header(model)
 
 	h := health.Evaluate(s)
 	status := p.Paint(term.Bold+LevelCode(h.Level), "● "+h.Level.String())

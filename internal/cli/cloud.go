@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hostatlas-app/smartdisk/internal/api"
 	"github.com/hostatlas-app/smartdisk/internal/cloud"
 	"github.com/hostatlas-app/smartdisk/internal/disk"
 	"github.com/hostatlas-app/smartdisk/internal/driveid"
@@ -58,31 +59,45 @@ func (a *App) printCloudRows(p report.Printer, r *cloud.UploadResult) {
 func datePart(ts string) string { return strings.SplitN(ts, "T", 2)[0] }
 
 func (a *App) cmdUpload(ctx context.Context, args []string) int {
-	fs := a.newFlags("upload", "Usage: smartdisk upload [<disk>…] [-usb] [-y]")
+	fs := a.newFlags("upload", "Usage: smartdisk upload [<disk>…] [-usb] [-y]\n       smartdisk upload -from <report.json> [-y]")
 	viaUSB := fs.Bool("usb", false, "read SMART of USB disks over USB (needs sudo and libusb; briefly ejects them)")
 	yes := fs.Bool("y", false, "upload without asking")
+	from := fs.String("from", "", "upload a saved report file byte for byte instead of reading disks")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil {
 		return 2
 	}
-	if *viaUSB && !a.root() {
-		a.errorln("-usb needs root privileges: sudo smartdisk upload -usb …")
-		return 1
-	}
-	disks, err := a.selectDisks(ctx, pos, true)
-	if errors.Is(err, errQuit) {
-		return 0
-	}
-	if err != nil {
-		return a.fail(err)
-	}
-
 	type item struct {
 		d    *disk.Disk
 		s    *smart.Data
 		body []byte
 	}
 	var items []item
+	if *from != "" {
+		if len(pos) > 0 || *viaUSB {
+			fs.Usage()
+			return 2
+		}
+		body, c, err := a.readCapture(*from)
+		if err != nil {
+			return a.fail(err)
+		}
+		items = append(items, item{c.Disk, c.Data, body})
+	}
+	if *viaUSB && !a.root() {
+		a.errorln("-usb needs root privileges: sudo smartdisk upload -usb …")
+		return 1
+	}
+	var disks []*disk.Disk
+	if *from == "" {
+		disks, err = a.selectDisks(ctx, pos, true)
+		if errors.Is(err, errQuit) {
+			return 0
+		}
+		if err != nil {
+			return a.fail(err)
+		}
+	}
 	for _, d := range disks {
 		if d.USB != nil && !*viaUSB {
 			a.errorf("%s: skipped – USB disk; reading its SMART data needs: sudo smartdisk upload -usb %s\n", d.ID, d.ID)
@@ -106,7 +121,7 @@ func (a *App) cmdUpload(ctx context.Context, args []string) int {
 	if !*yes && a.Interactive {
 		a.printf("\nThe following will be stored permanently in the HostAtlas SmartDisk Cloud (%s):\n", a.Cloud.BaseURL)
 		for _, it := range items {
-			a.printf("  • %s  %s  serial %s  (%s)\n", it.d.ID, it.s.ModelName, it.s.SerialNumber, term.Bytes(float64(len(it.body))))
+			a.printf("  • %s  serial %s  (%s)\n", title(it.d, it.s), it.s.SerialNumber, term.Bytes(float64(len(it.body))))
 		}
 		a.println(a.paint(term.Dim, "  Contents: drive identity, SMART values and the unmodified SMART data sectors,\n"+
 			"  smartdisk and macOS version. No host name, user name or files."))
@@ -121,7 +136,7 @@ func (a *App) cmdUpload(ctx context.Context, args []string) int {
 	for _, it := range items {
 		r, err := a.Cloud.Upload(ctx, it.body)
 		a.println()
-		p.Header(it.d.ID + " · " + it.s.ModelName)
+		p.Header(title(it.d, it.s))
 		if err != nil {
 			p.Row("Upload", a.paint(term.Red, err.Error()))
 			failed++
@@ -133,6 +148,49 @@ func (a *App) cmdUpload(ctx context.Context, args []string) int {
 	if failed > 0 {
 		return 1
 	}
+	return 0
+}
+
+// title is "disk4 · model", or the model alone for a saved report.
+func title(d *disk.Disk, s *smart.Data) string {
+	if d.ID == "" {
+		return s.ModelName
+	}
+	return d.ID + " · " + s.ModelName
+}
+
+// jsonUpload: `smartdisk upload --json -from <report.json>` – uploads a saved
+// report byte for byte and returns where it is stored. JSON mode never asks,
+// so it only uploads a file the caller already chose to share.
+func (a *App) jsonUpload(ctx context.Context, args []string) int {
+	fs := a.jsonFlags("upload")
+	from := fs.String("from", "", "")
+	pos, err := parseInterspersed(fs, args)
+	if err != nil || len(pos) > 0 || *from == "" {
+		return a.docFail(errors.New("usage: smartdisk upload --json -from <report.json>"), 2)
+	}
+	body, _, err := a.readCapture(*from)
+	if err != nil {
+		return a.docFail(err, 1)
+	}
+	r, err := a.Cloud.Upload(ctx, body)
+	if err != nil {
+		return a.docFail(err, 1)
+	}
+	out := api.Upload{Schema: api.Schema, ID: r.ID, URL: r.URL, DriveID: r.DriveID, DriveURL: r.DriveURL,
+		SHA256: r.SHA256, State: "stored", Reports: r.Drive.Reports, FirstSeen: r.Drive.FirstSeen,
+		Flags: []string{}, Warnings: []string{}}
+	switch {
+	case r.Limited:
+		out.State = "limited"
+	case r.Duplicate:
+		out.State = "duplicate"
+	}
+	for _, f := range r.Flags {
+		out.Flags = append(out.Flags, f)
+		out.Warnings = append(out.Warnings, cloud.FlagText(f))
+	}
+	_ = api.Write(a.Stdout, out)
 	return 0
 }
 
