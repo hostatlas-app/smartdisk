@@ -135,6 +135,7 @@ sudo cp smartdisk /usr/local/bin/
 | `sudo smartdisk test` | Read test with an interactive disk list |
 | `sudo smartdisk test disk4` | Read test: 4 GiB at start/end + 120 samples of 128 MiB |
 | `sudo smartdisk test disk4 -full` | Read the entire surface (12 TB HDD ≈ 17 h) |
+| `sudo smartdisk rescue disk4 /Volumes/Backup/disk4.img` | Copy a failing disk to an image, readable parts first (see below) |
 | `sudo smartdisk usb disk12` | SMART directly over USB (experimental, see below) |
 | `smartdisk selftest disk4` | Run the drive's short self-test (≈ 2 min) and show the result (USB disks: with `sudo`) |
 | `smartdisk selftest disk4 -extended` | Start the extended self-test (whole surface); `-wait` waits, `-status` shows progress, `-abort` stops it (USB) |
@@ -166,7 +167,7 @@ Without a disk argument, smartdisk shows an interactive list. If the output is r
 
 ### Machine-readable output (`--json`)
 
-`list`, `info`, `usb`, `test` and `selftest` accept `--json` – the interface the macOS app uses,
+`list`, `info`, `usb`, `test`, `rescue` and `selftest` accept `--json` – the interface the macOS app uses,
 and handy for scripts. JSON mode never prompts (no picker, no upload question) and keeps the
 exit codes (3 = BAD, 4 = CAUTION, 130 = interrupted).
 
@@ -175,6 +176,7 @@ smartdisk list --json                       # {"schema":1,"disks":[…]}
 smartdisk info --json disk0                 # {"schema":1,"reports":[…]}
 sudo smartdisk usb --json disk4             # one event per line: step …, result
 sudo smartdisk test --json disk4 -full      # progress … (≤ 4 per second), result
+sudo smartdisk rescue --json disk4 /Volumes/Backup/disk4.img   # step, progress …, result
 ```
 
 Long-running commands write newline-delimited events (`step`, `progress`, then `result` or
@@ -268,7 +270,7 @@ Local dry run: `goreleaser release --snapshot --clean` (needs `SMARTDISK_SIGNING
 
 ### Exit codes
 
-`0` GOOD · `3` BAD / read errors · `4` CAUTION · `1` error · `2` invalid usage · `130` test stopped
+`0` GOOD · `3` BAD / read errors / unreadable sectors in a rescue · `4` CAUTION · `1` error · `2` invalid usage · `130` test or rescue stopped
 
 ## Where the data comes from
 
@@ -323,6 +325,29 @@ speed dips → CAUTION. The normal, gradual slowdown of an HDD from the outer to
 tracks is not treated as a problem. Speed dips are only evaluated on HDDs – SSD read speed
 varies normally (empty areas read faster).
 
+## Rescuing a failing disk (`smartdisk rescue`)
+
+`sudo smartdisk rescue <disk> <image file>` copies a disk that is failing to an image file on
+another disk, the way [GNU ddrescue](https://www.gnu.org/software/ddrescue/) does – it gets as
+much data off as possible before the disk gives up completely. The disk is only read.
+
+1. **Copy:** forward in 1 MiB blocks. After a failed block it jumps ahead, twice as far after
+   each further failure (at most 1 % of the disk), so one damaged area does not hold up the rest.
+2. **Reverse:** what was skipped, back to front.
+3. **Scrape:** the failed blocks sector by sector – every readable sector is saved.
+4. **Retry:** the unreadable sectors once more (`-retries N`, default 1).
+
+Unreadable sectors stay zeros in the image. Where the rescue stands is saved every 30 seconds in
+`<image>.map`, in GNU ddrescue's mapfile format: Ctrl-C stops, the same command continues where it
+stopped (and `ddrescue` can continue it too). The disk's volumes are unmounted for the rescue so
+nothing changes while it is copied, and mounted again afterwards.
+
+smartdisk refuses an image on the disk being rescued (APFS volumes are traced back to their
+physical disk), an image without enough free space, and an existing image without its map. The
+image (mode 0600 – it holds everything on the disk) and the map belong to the user who ran sudo.
+Open the image read-only with `hdiutil attach -readonly -imagekey diskimage-class=CRawDiskImage <image>`
+and copy the files off.
+
 ## SMART over USB (`smartdisk usb`, experimental)
 
 macOS only offers SMART through Apple's own interfaces for internal or directly attached
@@ -365,6 +390,7 @@ separately tested packages under `internal/`:
 | `health` | GOOD / CAUTION / BAD rating and cross-checks |
 | `report` | Terminal output (golden-file tested) |
 | `readtest` | Read-test engine on `io.ReaderAt` with an injected clock |
+| `rescue` | Rescue engine (ddrescue-style passes) and the ddrescue mapfile format |
 | `selftest` | Drive self-tests: start, progress, abort, result |
 | `pdf` | Small built-in PDF writer |
 | `cloud` | Cloud payload, upload, lookup |

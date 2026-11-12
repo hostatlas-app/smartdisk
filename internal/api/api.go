@@ -19,6 +19,7 @@ import (
 	"github.com/hostatlas-app/smartdisk/internal/driveid"
 	"github.com/hostatlas-app/smartdisk/internal/health"
 	"github.com/hostatlas-app/smartdisk/internal/readtest"
+	"github.com/hostatlas-app/smartdisk/internal/rescue"
 	"github.com/hostatlas-app/smartdisk/internal/smart"
 )
 
@@ -342,6 +343,51 @@ type Rate struct {
 	Expected       float64 `json:"expected_bytes_per_second,omitempty"` // dips: the neighbors' mean
 }
 
+// Rescue is the result of a rescue run (`smartdisk rescue`).
+type Rescue struct {
+	Image           string  `json:"image"`
+	Map             string  `json:"map"`
+	Resumed         bool    `json:"resumed"` // continued an earlier rescue
+	DiskBytes       int64   `json:"disk_bytes"`
+	RescuedBytes    int64   `json:"rescued_bytes"`
+	BadBytes        int64   `json:"bad_bytes"`
+	PendingBytes    int64   `json:"pending_bytes"` // not tried yet (interrupted)
+	BadAreas        []Area  `json:"bad_areas"`     // at most MaxBadAreas
+	BadAreasTotal   int     `json:"bad_areas_total"`
+	ReadErrors      int     `json:"read_errors"` // in this run
+	DurationSeconds float64 `json:"duration_seconds"`
+	Interrupted     bool    `json:"interrupted"`
+	Complete        bool    `json:"complete"`
+	Level           string  `json:"level"`
+	Verdict         string  `json:"verdict"`
+}
+
+// Area is a stretch of a disk.
+type Area struct {
+	Offset int64 `json:"offset"`
+	Bytes  int64 `json:"bytes"`
+}
+
+// MaxBadAreas limits the bad areas listed in a Rescue.
+const MaxBadAreas = 1000
+
+// NewRescue converts a rescue result.
+func NewRescue(res *rescue.Result, image, mapPath string, resumed bool, level health.Level, verdict string) *Rescue {
+	r := &Rescue{
+		Image: image, Map: mapPath, Resumed: resumed, DiskBytes: res.Size, RescuedBytes: res.Rescued,
+		BadBytes: res.Bad, PendingBytes: res.Pending, BadAreas: []Area{}, BadAreasTotal: len(res.BadAreas),
+		ReadErrors: res.Errors, DurationSeconds: res.Elapsed.Seconds(), Interrupted: res.Interrupted,
+		Complete: res.Complete(), Level: level.String(), Verdict: verdict,
+	}
+	for i, a := range res.BadAreas {
+		if i == MaxBadAreas {
+			break
+		}
+		r.BadAreas = append(r.BadAreas, Area{a.Pos, a.Size})
+	}
+	return r
+}
+
 // Event is one line of a long-running command's output.
 type Event struct {
 	Type string `json:"type"` // "step", "progress", "result", "error"
@@ -361,10 +407,12 @@ type Event struct {
 	ETASeconds     float64 `json:"eta_seconds,omitempty"`
 	ReadErrors     int     `json:"read_errors,omitempty"`
 	SlowReads      int     `json:"slow_reads,omitempty"`
+	BadBytes       int64   `json:"bad_bytes,omitempty"` // rescue: unreadable so far
 
 	// result
 	Report   *Report   `json:"report,omitempty"`
 	ReadTest *ReadTest `json:"read_test,omitempty"`
+	Rescue   *Rescue   `json:"rescue,omitempty"`
 
 	// error
 	Error string `json:"error,omitempty"`

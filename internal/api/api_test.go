@@ -19,6 +19,7 @@ import (
 	"github.com/hostatlas-app/smartdisk/internal/drivedb"
 	"github.com/hostatlas-app/smartdisk/internal/health"
 	"github.com/hostatlas-app/smartdisk/internal/readtest"
+	"github.com/hostatlas-app/smartdisk/internal/rescue"
 	"github.com/hostatlas-app/smartdisk/internal/sat/sattest"
 	"github.com/hostatlas-app/smartdisk/internal/smart"
 )
@@ -204,5 +205,24 @@ func TestNewDrive(t *testing.T) {
 	zero := 0
 	if d := NewDrive(&smart.Data{RotationRate: &zero}); d == nil || *d.RotationRPM != 0 || d.Features == nil {
 		t.Errorf("SSD: %+v", d)
+	}
+}
+
+func TestNewRescue(t *testing.T) {
+	res := &rescue.Result{Size: 1 << 30, Rescued: 1<<30 - 512*1500, Bad: 512 * 1500, Errors: 1600,
+		Elapsed: 90 * time.Second}
+	for i := int64(0); i < 1500; i++ {
+		res.BadAreas = append(res.BadAreas, rescue.Area{Pos: i * 4096, Size: 512, Status: rescue.Bad})
+	}
+	r := NewRescue(res, "/Volumes/Backup/disk4.img", "/Volumes/Backup/disk4.img.map", true, health.Bad, "unreadable")
+	if len(r.BadAreas) != MaxBadAreas || r.BadAreasTotal != 1500 || r.BadAreas[1] != (Area{4096, 512}) {
+		t.Errorf("bad areas: %d listed of %d", len(r.BadAreas), r.BadAreasTotal)
+	}
+	if !r.Complete || r.Interrupted || !r.Resumed || r.Level != "BAD" || r.DurationSeconds != 90 || r.ReadErrors != 1600 {
+		t.Errorf("rescue %+v", r)
+	}
+	b, _ := json.Marshal(Event{Type: "result", Rescue: NewRescue(&rescue.Result{Size: 10, Pending: 10}, "a", "a.map", false, health.Unknown, "x")})
+	if !strings.Contains(string(b), `"bad_areas":[]`) || !strings.Contains(string(b), `"complete":false`) {
+		t.Errorf("json %s", b)
 	}
 }

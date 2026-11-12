@@ -477,7 +477,8 @@ func TestInstall(t *testing.T) {
 const MiB = 1 << 20
 
 func rawSSD(h *harness, size int) {
-	h.sys.raw = &rawDisk{Reader: bytes.NewReader(make([]byte, size)), fail: map[int64]error{}, slow: map[int64]time.Duration{}, advance: h.advance}
+	buf := make([]byte, size)
+	h.sys.raw = &rawDisk{Reader: bytes.NewReader(buf), buf: buf, fail: map[int64]error{}, slow: map[int64]time.Duration{}, advance: h.advance}
 	h.sys.disks[0] = &disk.Disk{ID: "disk0", Model: "APPLE SSD AP0512Z", Protocol: "Apple Fabric", Size: int64(size),
 		BlockSize: 4096, Internal: true, SolidState: ptr(true)}
 }

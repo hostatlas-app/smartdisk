@@ -57,6 +57,8 @@ func (a *App) dispatchJSON(ctx context.Context, cmd string, args []string) (code
 		return a.jsonTest(ctx, args), true
 	case "selftest":
 		return a.jsonSelftest(ctx, args), true
+	case "rescue":
+		return a.jsonRescue(ctx, args), true
 	}
 	return 0, false
 }
