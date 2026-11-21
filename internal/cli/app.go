@@ -77,6 +77,9 @@ type System interface {
 	OpenRaw(d *disk.Disk) (RawDevice, error)
 	// OpenRawWrite opens the raw device for reading and writing (repair, capacity).
 	OpenRawWrite(d *disk.Disk) (RawWritable, error)
+	// CreateScratch creates the benchmark's test file in dir, written past the
+	// system's cache; closing it removes it.
+	CreateScratch(dir string) (RawWritable, error)
 	// Format erases a disk into one volume.
 	Format(id string, spec disk.FormatSpec) error
 	// DiskVolumes lists the volumes on a whole disk.
@@ -211,6 +214,9 @@ Usage:
   sudo smartdisk inspect [<disk>] [-no-selftest] [-no-cloud]
                               used-drive check: surface, SMART, short self-test and the
                               drive's cloud history, with advice (read-only)
+  sudo smartdisk bench [<disk>] [-seconds N] [-no-write]
+                              speed: sequential and random 4K read and write (writes
+                              go to a test file that is removed afterwards)
   sudo smartdisk rescue <disk> <image file> [-retries N]
                               copy a failing disk to an image, readable parts
                               first (read-only; Ctrl-C stops, run again to continue)
@@ -317,6 +323,8 @@ func (a *App) Dispatch(ctx context.Context, args []string) int {
 		return a.cmdWipe(ctx, rest)
 	case "inspect":
 		return a.cmdInspect(ctx, rest)
+	case "bench":
+		return a.cmdBench(ctx, rest)
 	case "check":
 		return a.cmdCheck(ctx, rest)
 	case "watch":

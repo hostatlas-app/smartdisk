@@ -78,6 +78,10 @@ type fakeSys struct {
 	brew     string
 	calls    []string
 	onRead   func(id string) // called on every ReadSMART
+	// bench
+	scratch    *rwDisk
+	scratchErr error
+	onScratch  func(interface{ setCloseErr(error) })
 	// repair, capacity
 	rw        *rwDisk
 	rwErr     error
@@ -94,6 +98,18 @@ type fakeSys struct {
 }
 
 func (f *fakeSys) Volumes() sat.Volumes { return fakeVolumes{f} }
+
+func (f *fakeSys) CreateScratch(dir string) (cli.RawWritable, error) {
+	f.calls = append(f.calls, "scratch "+dir)
+	if f.scratchErr != nil {
+		return nil, f.scratchErr
+	}
+	f.scratch = newRWDisk(96 << 20)
+	if f.onScratch != nil {
+		f.onScratch(f.scratch)
+	}
+	return f.scratch, nil
+}
 
 func (f *fakeSys) OpenRawWrite(*disk.Disk) (cli.RawWritable, error) {
 	if f.rwErr != nil {
@@ -150,12 +166,13 @@ func (s *fakeStick) Close() error { s.closed = true; return nil }
 // rwDisk is a disk with unreadable 512-byte sectors that a write repairs
 // unless they are stuck.
 type rwDisk struct {
-	data   []byte
-	bad    map[int64]bool
-	stuck  map[int64]bool
-	writes []int64
-	werr   error
-	closed bool
+	data     []byte
+	bad      map[int64]bool
+	stuck    map[int64]bool
+	writes   []int64
+	werr     error
+	closed   bool
+	closeErr error
 }
 
 func newRWDisk(size int64, bad ...int64) *rwDisk {
@@ -189,7 +206,9 @@ func (d *rwDisk) WriteAt(p []byte, off int64) (int, error) {
 	return len(p), nil
 }
 
-func (d *rwDisk) Close() error { d.closed = true; return nil }
+func (d *rwDisk) setCloseErr(err error) { d.closeErr = err }
+
+func (d *rwDisk) Close() error { d.closed = true; return d.closeErr }
 
 func (f *fakeSys) Location(_ context.Context, dir string) (cli.Location, error) {
 	f.calls = append(f.calls, "location "+filepath.Base(dir))

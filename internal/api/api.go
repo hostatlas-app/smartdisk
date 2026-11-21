@@ -323,6 +323,31 @@ type ReportList struct {
 	Reports []Report `json:"reports"`
 }
 
+// Bench is the result of `smartdisk bench`.
+type Bench struct {
+	Tests       []BenchTest `json:"tests"`
+	Interrupted bool        `json:"interrupted"`
+	// The write tests' file: its volume and size, or why they did not run.
+	WriteVolume  string `json:"write_volume,omitempty"`
+	WriteBytes   int64  `json:"write_bytes,omitempty"`
+	WriteSkipped string `json:"write_skipped,omitempty"`
+	// Connection is set when the USB connection, not the drive, sets the speed.
+	Connection string `json:"connection,omitempty"`
+}
+
+// BenchTest is one measurement: "seq-read", "rand-read", "seq-write", "rand-write".
+type BenchTest struct {
+	Test           string  `json:"test"`
+	Title          string  `json:"title"`
+	BytesPerSecond float64 `json:"bytes_per_second"`
+	IOPS           float64 `json:"iops"`
+	AvgLatencyMs   float64 `json:"avg_latency_ms"`
+	MaxLatencyMs   float64 `json:"max_latency_ms"`
+	Bytes          int64   `json:"bytes"`
+	Seconds        float64 `json:"seconds"`
+	Error          string  `json:"error,omitempty"`
+}
+
 // Inspection is the result of `smartdisk inspect`: advice on a used drive.
 type Inspection struct {
 	Advice      string            `json:"advice"` // "recommended", "caution", "avoid", "unknown"
@@ -564,6 +589,7 @@ type Event struct {
 	Wipe     *Wipe     `json:"wipe,omitempty"`
 	// inspect: the used-drive check
 	Inspection *Inspection `json:"inspection,omitempty"`
+	Bench      *Bench      `json:"bench,omitempty"`
 
 	// error
 	Error string `json:"error,omitempty"`
