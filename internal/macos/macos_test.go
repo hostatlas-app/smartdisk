@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -515,4 +516,73 @@ func TestHostDisks(t *testing.T) {
 	if _, err := d.HostDisks(context.Background(), "disk1"); err == nil {
 		t.Error("diskutil error not reported")
 	}
+}
+
+func TestParseVolumes(t *testing.T) {
+	list, apfs := load(t, "volumes-list.plist"), load(t, "volumes-apfs.plist")
+	vols := ParseVolumes(list, apfs, func(mount string) bool { return mount == "/Volumes/Old Backups" })
+	var names []string
+	for _, v := range vols {
+		names = append(names, v.Name)
+	}
+	if strings.Join(names, ",") != "Work - Data,Preboot,Work,Projects,Old Backups" {
+		t.Fatalf("volumes %q", names)
+	}
+	if !vols[2].System() || vols[1].Visible() || !vols[3].Visible() || vols[3].Roles != nil || vols[3].Bytes != 197429833728 {
+		t.Errorf("roles %+v", vols)
+	}
+	if !vols[4].Backup || vols[4].MountPoint != "/Volumes/Old Backups" || vols[4].ID != "disk4s3" {
+		t.Errorf("hfs %+v", vols[4])
+	}
+	if boot, backup := disk.Important(vols); !boot || !backup {
+		t.Error("important")
+	}
+	if got := ParseVolumes(list, plist.Dict{}, func(string) bool { return false }); len(got) != 1 || got[0].Backup {
+		t.Errorf("without APFS %+v", got)
+	}
+
+	f := &fakeRun{t: t, extra: map[string]string{
+		"diskutil list -plist disk4": string(mustRead(t, "volumes-list.plist")),
+		"diskutil apfs list -plist":  string(mustRead(t, "volumes-apfs.plist")),
+	}}
+	got, err := (&Disks{Run: f.run}).Volumes(context.Background(), "disk4")
+	if err != nil || len(got) != 5 {
+		t.Errorf("%v %d", err, len(got))
+	}
+	f = &fakeRun{t: t, extra: map[string]string{"diskutil list -plist disk4": string(mustRead(t, "volumes-list.plist"))},
+		fail: map[string]error{"diskutil apfs list -plist": errors.New("no APFS")}}
+	if got, err := (&Disks{Run: f.run}).Volumes(context.Background(), "disk4"); err != nil || len(got) != 1 {
+		t.Errorf("without apfs list: %v %d", err, len(got))
+	}
+	f = &fakeRun{t: t, fail: map[string]error{"diskutil list -plist disk9": errors.New("no such disk")}}
+	if _, err := (&Disks{Run: f.run}).Volumes(context.Background(), "disk9"); err == nil {
+		t.Error("error lost")
+	}
+	if isBackupFolder(t.TempDir()) {
+		t.Error("an empty folder holds no backups")
+	}
+	dir := t.TempDir()
+	_ = os.Mkdir(filepath.Join(dir, "Backups.backupdb"), 0o700)
+	if !isBackupFolder(dir) {
+		t.Error("Backups.backupdb not found")
+	}
+}
+
+func mustRead(t *testing.T, file string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func load(t *testing.T, file string) plist.Dict {
+	t.Helper()
+	v, err := plist.Parse(mustRead(t, file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := v.(plist.Dict)
+	return d
 }

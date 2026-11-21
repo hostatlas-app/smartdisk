@@ -67,6 +67,8 @@ func (a *App) dispatchJSON(ctx context.Context, cmd string, args []string) (code
 		return a.jsonCapacity(ctx, args), true
 	case "format":
 		return a.jsonFormat(ctx, args), true
+	case "wipe":
+		return a.jsonWipe(ctx, args), true
 	}
 	return 0, false
 }
@@ -116,7 +118,16 @@ func (a *App) jsonList(ctx context.Context, args []string) int {
 	}
 	out := api.DiskList{Schema: api.Schema, Disks: []api.Disk{}}
 	for _, d := range disks {
-		out.Disks = append(out.Disks, api.NewDisk(d, a.usbNote(d)))
+		ad := api.NewDisk(d, a.usbNote(d))
+		if !d.Internal {
+			vols := a.visibleVolumes(ctx, d)
+			for _, v := range vols {
+				ad.Volumes = append(ad.Volumes, api.Volume{ID: v.ID, Name: v.Name, MountPoint: v.MountPoint,
+					Bytes: v.Bytes, System: v.System(), Backup: v.Backup})
+			}
+			ad.Bootable, ad.TimeMachine = disk.Important(vols)
+		}
+		out.Disks = append(out.Disks, ad)
 	}
 	_ = api.Write(a.Stdout, out)
 	return 0

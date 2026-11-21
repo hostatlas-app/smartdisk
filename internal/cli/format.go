@@ -12,10 +12,11 @@ import (
 	"github.com/hostatlas-app/smartdisk/internal/term"
 )
 
-const formatUsage = "Usage: smartdisk format <disk> [-fs exfat|apfs|hfs|fat32] [-name NAME] [-confirm <disk>]"
+const formatUsage = "Usage: smartdisk format <disk> [-fs exfat|apfs|hfs|fat32] [-name NAME] [-confirm <disk>] [-important]"
 
 type formatFlags struct {
 	fs, name, confirm *string
+	important         *bool
 }
 
 func (a *App) formatFlagSet(json bool) (*formatFlags, func([]string) ([]string, error)) {
@@ -24,9 +25,10 @@ func (a *App) formatFlagSet(json bool) (*formatFlags, func([]string) ([]string, 
 		fs = a.jsonFlags("format")
 	}
 	f := &formatFlags{
-		fs:      fs.String("fs", "exfat", "file system: exfat (Mac and Windows), apfs, hfs (Mac OS Extended) or fat32"),
-		name:    fs.String("name", "Untitled", "name of the volume"),
-		confirm: fs.String("confirm", "", "the disk ID again, to confirm without a question"),
+		fs:        fs.String("fs", "exfat", "file system: exfat (Mac and Windows), apfs, hfs (Mac OS Extended) or fat32"),
+		name:      fs.String("name", "Untitled", "name of the volume"),
+		confirm:   fs.String("confirm", "", "the disk ID again, to confirm without a question"),
+		important: fs.Bool("important", false, "erase it even though it starts a Mac or holds Time Machine backups"),
 	}
 	return f, func(args []string) ([]string, error) { return parseInterspersed(fs, args) }
 }
@@ -75,15 +77,12 @@ func (a *App) cmdFormat(ctx context.Context, args []string) int {
 	if *f.confirm == "" && a.Interactive {
 		a.printf("%s %s · %s will be erased and formatted as %s.\n",
 			a.paint(term.Bold, "Everything on"), d.ID, d.Model, what)
-		fmt.Fprint(a.Stdout, a.paint(term.Bold, fmt.Sprintf("Type %s to erase it: ", d.ID)))
-		line, err := a.readLine()
-		if err != nil || line != d.ID {
-			a.println("Nothing was changed.")
+		var ok bool
+		if *f.confirm, *f.important, ok = a.askErase(ctx, d); !ok {
 			return 0
 		}
-		*f.confirm = line
 	}
-	if err := a.checkErasable(ctx, d, *f.confirm, "formatting erases everything on"); err != nil {
+	if err := a.checkErasable(ctx, d, *f.confirm, *f.important, "formatting erases everything on"); err != nil {
 		return a.fail(err)
 	}
 	a.logf("Formatting %s …", d.ID)
@@ -109,7 +108,7 @@ func (a *App) jsonFormat(ctx context.Context, args []string) int {
 	if d == nil {
 		return code
 	}
-	if err := a.checkErasable(ctx, d, *f.confirm, "formatting erases everything on"); err != nil {
+	if err := a.checkErasable(ctx, d, *f.confirm, *f.important, "formatting erases everything on"); err != nil {
 		return a.streamFail(s, err, 1)
 	}
 	s.Emit(api.Event{Type: "step", Message: fmt.Sprintf("Formatting %s as %s …", d.ID, spec.FS.Label())})

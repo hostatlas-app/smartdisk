@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Containers</key>
+	<array>
+		<dict>
+			<key>ContainerReference</key><string>disk3</string>
+			<key>PhysicalStores</key>
+			<array><dict><key>DeviceIdentifier</key><string>disk0s2</string></dict></array>
+			<key>Volumes</key>
+			<array>
+				<dict><key>DeviceIdentifier</key><string>disk3s1</string><key>Name</key><string>Macintosh HD - Data</string>
+					<key>Roles</key><array><string>Data</string></array><key>CapacityInUse</key><integer>100</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>ContainerReference</key><string>disk5</string>
+			<key>PhysicalStores</key>
+			<array><dict><key>DeviceIdentifier</key><string>disk4s2</string></dict></array>
+			<key>Volumes</key>
+			<array>
+				<dict><key>DeviceIdentifier</key><string>disk5s1</string><key>Name</key><string>Work - Data</string>
+					<key>Roles</key><array><string>Data</string></array><key>CapacityInUse</key><integer>168539844608</integer></dict>
+				<dict><key>DeviceIdentifier</key><string>disk5s2</string><key>Name</key><string>Preboot</string>
+					<key>Roles</key><array><string>Preboot</string></array><key>CapacityInUse</key><integer>6345142272</integer></dict>
+				<dict><key>DeviceIdentifier</key><string>disk5s4</string><key>Name</key><string>Work</string>
+					<key>Roles</key><array><string>System</string></array><key>CapacityInUse</key><integer>13067669504</integer></dict>
+				<dict><key>DeviceIdentifier</key><string>disk5s8</string><key>Name</key><string>Projects</string>
+					<key>Roles</key><array/><key>CapacityInUse</key><integer>197429833728</integer></dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
