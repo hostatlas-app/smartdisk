@@ -323,6 +323,28 @@ type ReportList struct {
 	Reports []Report `json:"reports"`
 }
 
+// Inspection is the result of `smartdisk inspect`: advice on a used drive.
+type Inspection struct {
+	Advice      string            `json:"advice"` // "recommended", "caution", "avoid", "unknown"
+	Text        string            `json:"text"`
+	Checks      []InspectionCheck `json:"checks"`
+	Interrupted bool              `json:"interrupted"`
+	// Report is the SMART report; its capture includes the read test, so
+	// uploading it stores both.
+	Report   *Report   `json:"report,omitempty"`
+	ReadTest *ReadTest `json:"read_test,omitempty"`
+	// CloudDriveURL is the drive's page in the SmartDisk Cloud, when it has reports there.
+	CloudDriveURL string `json:"cloud_drive_url,omitempty"`
+	CloudReports  int    `json:"cloud_reports"`
+}
+
+// InspectionCheck is one line of an inspection.
+type InspectionCheck struct {
+	Name   string `json:"name"`
+	Status string `json:"status"` // "ok", "warn", "bad", "skipped"
+	Text   string `json:"text"`
+}
+
 // ReadTest is the result of a read test.
 type ReadTest struct {
 	Mode            string    `json:"mode"` // "samples" or "full"
@@ -538,6 +560,8 @@ type Event struct {
 	Capacity *Capacity `json:"capacity,omitempty"`
 	Format   *Format   `json:"format,omitempty"`
 	Wipe     *Wipe     `json:"wipe,omitempty"`
+	// inspect: the used-drive check
+	Inspection *Inspection `json:"inspection,omitempty"`
 
 	// error
 	Error string `json:"error,omitempty"`

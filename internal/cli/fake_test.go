@@ -77,6 +77,7 @@ type fakeSys struct {
 	rawErr   error
 	brew     string
 	calls    []string
+	onRead   func(id string) // called on every ReadSMART
 	// repair, capacity
 	rw        *rwDisk
 	rwErr     error
@@ -232,6 +233,9 @@ func (f *fakeSys) GetDisk(_ context.Context, id string) (*disk.Disk, error) {
 
 func (f *fakeSys) ReadSMART(_ context.Context, d *disk.Disk) (*smart.Data, error) {
 	f.calls = append(f.calls, "read "+d.ID)
+	if f.onRead != nil {
+		f.onRead(d.ID)
+	}
 	if q := f.reads[d.ID]; len(q) > 0 {
 		f.reads[d.ID] = q[1:]
 		return q[0], nil
@@ -337,6 +341,8 @@ type fakeCloud struct {
 	reports   map[string]string
 	drives    map[string]string
 	requests  []string
+	// knowsTestDrive answers the history lookup of elementsData's drive.
+	knowsTestDrive bool
 }
 
 func newFakeCloud(t *testing.T) *fakeCloud {
@@ -407,7 +413,8 @@ func (c *fakeCloud) serve(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/v1/reports/HA-XKSCQ-3D87R":
 		_, _ = w.Write([]byte(reportJSON))
 	case r.URL.Path == "/v1/drives/HD-CVSBR-38SFH",
-		r.URL.Path == "/v1/drives" && r.URL.Query().Get("serial") == "5QG65M7F":
+		r.URL.Path == "/v1/drives" && r.URL.Query().Get("serial") == "5QG65M7F",
+		r.URL.Path == "/v1/drives" && r.URL.Query().Get("serial") == "TESTSERIAL01" && c.knowsTestDrive:
 		_, _ = w.Write([]byte(historyJSON))
 	default:
 		w.WriteHeader(http.StatusNotFound)

@@ -69,6 +69,8 @@ func (a *App) dispatchJSON(ctx context.Context, cmd string, args []string) (code
 		return a.jsonFormat(ctx, args), true
 	case "wipe":
 		return a.jsonWipe(ctx, args), true
+	case "inspect":
+		return a.jsonInspect(ctx, args), true
 	}
 	return 0, false
 }
