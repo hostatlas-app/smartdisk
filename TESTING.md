@@ -61,6 +61,8 @@ Answer **n** to upload questions unless the cloud is being tested.
 | 10 | `./smartdisk --info` | Components (smartctl, drive database, libusb, Homebrew) detected |
 | 11 | `./smartdisk lookup HD-CVSBR-38SFH` | History from smartdisk.cloud |
 | 12 | `./smartdisk update -check` | Latest release from releases.smartdisk.io |
+| 13 | `./smartdisk info <uas-disk>` on an ASMedia ASM1051/1053 adapter (UAS) | SMART through macOS in about a second; the disk stays connected (an unsupported log read used to hang the adapter until it reset) |
+| 14 | `sudo ./smartdisk usb <uas-disk>` – the disk **not** on the hub of the disk smartdisk runs from | "Switching the adapter from UAS to Bulk-Only"; report; the disk comes back |
 
 Not available on the reference machine (synthetic tests only): Seagate FARM, SATA drives on
 Apple's AHCI driver (IOKit device statistics), UAS-only adapters.

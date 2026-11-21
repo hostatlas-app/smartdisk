@@ -82,12 +82,24 @@ static IOReturn ata_read(io_service_t svc, void *identify, void *data, void *thr
 		kr = (*ifc)->SMARTReadData(ifc, (ATASMARTData *)data);
 	}
 	if (kr == kIOReturnSuccess) {
+		// Only what the drive says it has: a log it does not keep makes some
+		// USB adapters (ASMedia in UAS mode) hang until they are reset – the
+		// disk drops off. As smartctl does: SMART data byte 367 bit 4 for
+		// self-tests, byte 370 bit 0 for error logging, the log directory
+		// for Device Statistics.
+		const unsigned char *d = (const unsigned char *)data;
+		int selftests = d[367] & 0x10, errlogging = d[370] & 0x01;
 		Boolean ex = false;
 		if ((*ifc)->SMARTReadDataThresholds(ifc, (ATASMARTDataThresholds *)thresh) == kIOReturnSuccess) *ok |= 1;
-		if ((*ifc)->SMARTReadLogAtAddress(ifc, 0x06, selftest, 512) == kIOReturnSuccess) *ok |= 2;
-		if ((*ifc)->SMARTReadLogAtAddress(ifc, 0x01, errlog, 512) == kIOReturnSuccess) *ok |= 4;
+		if (selftests && (*ifc)->SMARTReadLogAtAddress(ifc, 0x06, selftest, 512) == kIOReturnSuccess) *ok |= 2;
+		if (errlogging && (*ifc)->SMARTReadLogAtAddress(ifc, 0x01, errlog, 512) == kIOReturnSuccess) *ok |= 4;
 		if ((*ifc)->SMARTReturnStatus(ifc, &ex) == kIOReturnSuccess) { *ok |= 8; *exceeded = ex ? 1 : 0; }
-		if ((*ifc)->SMARTReadLogAtAddress(ifc, 0x04, devstat, 8 * 512) == kIOReturnSuccess) *ok |= 16;
+		unsigned char dir[512];
+		if (errlogging && (*ifc)->SMARTReadLogAtAddress(ifc, 0x00, dir, 512) == kIOReturnSuccess) {
+			int pages = dir[2 * 0x04] | dir[2 * 0x04 + 1] << 8; // sectors of log 0x04
+			if (pages > 8) pages = 8;
+			if (pages > 0 && (*ifc)->SMARTReadLogAtAddress(ifc, 0x04, devstat, pages * 512) == kIOReturnSuccess) *ok |= 16;
+		}
 	}
 	(*ifc)->Release(ifc);
 	IODestroyPlugInInterface(plugin);
