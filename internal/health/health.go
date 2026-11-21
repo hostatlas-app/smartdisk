@@ -231,25 +231,35 @@ func Recording(d *smart.Data) string {
 	return ""
 }
 
-// crossChecks compares SMART with Device Statistics and FARM and adds notes
-// from the drive database and usage counters.
-func crossChecks(r *Result, d *smart.Data, ssd bool) {
+// ResetSigns lists where SMART contradicts the drive's independent logs –
+// signs that the SMART values were reset to hide the drive's age.
+func ResetSigns(d *smart.Data) []string {
+	var out []string
 	if src := HourSources(d); len(src) > 1 && src[0].Name == "SMART" {
 		for _, o := range src[1:] {
 			if HoursMismatch(src[0].Hours, o.Hours) {
-				r.raise(Caution, "SMART shows %s power-on hours, but the %s shows %s h – the SMART data was probably reset",
-					th(src[0].Hours), o.Name, th(o.Hours))
+				out = append(out, fmt.Sprintf("SMART shows %s power-on hours, but the %s shows %s h – the SMART data was probably reset",
+					th(src[0].Hours), o.Name, th(o.Hours)))
 			}
 		}
 	}
 	if f := d.Farm; f != nil {
 		if c := d.PowerCycleCount; c != nil && f.PowerCycles > *c+max(10, *c/10) {
-			r.raise(Caution, "SMART shows %s power cycles, but the Seagate FARM log shows %s – the SMART data was probably reset",
-				th(*c), th(f.PowerCycles))
+			out = append(out, fmt.Sprintf("SMART shows %s power cycles, but the Seagate FARM log shows %s – the SMART data was probably reset",
+				th(*c), th(f.PowerCycles)))
 		}
 		if f.Serial != "" && !sameSerial(f.Serial, d.SerialNumber) {
-			r.raise(Caution, "the serial number in the FARM log (%s) differs from the reported one (%s)", f.Serial, d.SerialNumber)
+			out = append(out, fmt.Sprintf("the serial number in the FARM log (%s) differs from the reported one (%s)", f.Serial, d.SerialNumber))
 		}
+	}
+	return out
+}
+
+// crossChecks compares SMART with Device Statistics and FARM and adds notes
+// from the drive database and usage counters.
+func crossChecks(r *Result, d *smart.Data, ssd bool) {
+	for _, sign := range ResetSigns(d) {
+		r.raise(Caution, "%s", sign)
 	}
 	if s := d.DevStats; s != nil {
 		if v := s.ReportedUncorrectable; v != nil && *v > 0 {

@@ -15,6 +15,8 @@ Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
   and SCSI ATA PASS-THROUGH itself (read-only commands, the disk is handed back afterwards).
 - **Tamper detection** – compares SMART with the drive's independent ATA Device Statistics and the
   Seagate FARM log to expose reset SMART values on used drives.
+- **Used-drive check** – one command reads the surface, SMART and the drive's self-test, looks up
+  its history in the cloud and advises: recommended, caution or avoid.
 - **Read test & self-tests** – sampled or full surface scan of the raw device; start and evaluate
   the drive's own short/extended self-test.
 - **CrystalDiskInfo-style rating** – GOOD / CAUTION / BAD with reasons, power-on hours, temperature
@@ -137,6 +139,7 @@ sudo cp smartdisk /usr/local/bin/
 | `sudo smartdisk test` | Read test with an interactive disk list |
 | `sudo smartdisk test disk4` | Read test: 4 GiB at start/end + 120 samples of 128 MiB |
 | `sudo smartdisk test disk4 -full` | Read the entire surface (12 TB HDD ≈ 17 h) |
+| `sudo smartdisk inspect disk4` | Used-drive check: surface, SMART, short self-test and cloud history, with advice (see below) |
 | `sudo smartdisk rescue disk4 /Volumes/Backup/disk4.img` | Copy a failing disk to an image, readable parts first (see below) |
 | `smartdisk format disk6 -fs exfat -name Untitled` | Erase an external disk into one volume: `exfat`, `apfs`, `hfs` (Mac OS Extended) or `fat32` (like Disk Utility's Erase) |
 | `sudo smartdisk wipe disk6 -o cert.pdf` | Erase a disk securely and write an erasure certificate (see below) |
@@ -174,7 +177,7 @@ Without a disk argument, smartdisk shows an interactive list. If the output is r
 
 ### Machine-readable output (`--json`)
 
-`list`, `info`, `usb`, `test`, `rescue`, `repair`, `capacity`, `format`, `wipe`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
+`list`, `info`, `usb`, `test`, `inspect`, `rescue`, `repair`, `capacity`, `format`, `wipe`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
 and handy for scripts. JSON mode never prompts (no picker, no upload question) and keeps the
 exit codes (3 = BAD, 4 = CAUTION, 130 = interrupted).
 
@@ -390,6 +393,25 @@ they are only written as plain files – a symbolic or hard link in their place 
 Open the image read-only with `hdiutil attach -readonly -imagekey diskimage-class=CRawDiskImage <image>`
 and copy the files off.
 
+## Checking a used drive (`smartdisk inspect`)
+
+`sudo smartdisk inspect <disk>` runs everything worth knowing before buying – or keeping – a used
+drive, and nothing is written to it:
+
+1. **Surface** – the default read test (4 GiB at the start and the end, 120 samples).
+2. **SMART** – the health rating, and the cross-checks against reset values (see above). USB disks
+   are read over USB.
+3. **Self-test** – the drive's short self-test (about 2 minutes; not possible on NVMe SSDs and
+   behind USB-to-NVMe adapters). `-no-selftest` skips it.
+4. **History** – the drive's earlier reports in the SmartDisk Cloud, looked up by model and serial
+   number (nothing is stored). Fewer power-on hours than an earlier report means the SMART values
+   were reset. `-no-cloud` skips it.
+
+The advice: **recommended** (nothing speaks against it), **caution** (a warning – worth a closer
+look or a lower price), **avoid** (failing, or its SMART values were reset) or **unknown** (no SMART).
+Exit codes: `0` recommended, `4` caution, `3` avoid, `1` unknown. Afterwards smartdisk offers to
+store the check with its read test in the cloud, so the next buyer can see it.
+
 ## Erasing securely (`smartdisk wipe`)
 
 `sudo smartdisk wipe <disk>` erases a disk before it is sold or given away, and documents it:
@@ -516,6 +538,7 @@ separately tested packages under `internal/`:
 | `capacity` | Counterfeit test: stamped write, read back, real capacity |
 | `wipe` | Overwrite with zeros, check by reading back (sampled or full) |
 | `selftest` | Drive self-tests: start, progress, abort, result |
+| `inspect` | Advice on a used drive from the results of all checks |
 | `pdf` | Small built-in PDF writer |
 | `cloud` | Cloud payload, upload, lookup |
 | `driveid` | Stable drive IDs (shared test vectors with the Worker) |

@@ -8,6 +8,9 @@ Usage:
   smartdisk info <disk>…      detailed report (e.g. smartdisk info disk4)
   sudo smartdisk test [<disk>] [-full]
                               surface read test (read-only)
+  sudo smartdisk inspect [<disk>] [-no-selftest] [-no-cloud]
+                              used-drive check: surface, SMART, short self-test and the
+                              drive's cloud history, with advice (read-only)
   sudo smartdisk rescue <disk> <image file> [-retries N]
                               copy a failing disk to an image, readable parts
                               first (read-only; Ctrl-C stops, run again to continue)

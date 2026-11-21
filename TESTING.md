@@ -63,6 +63,7 @@ Answer **n** to upload questions unless the cloud is being tested.
 | 12 | `./smartdisk update -check` | Latest release from releases.smartdisk.io |
 | 13 | `./smartdisk info <uas-disk>` on an ASMedia ASM1051/1053 adapter (UAS) | SMART through macOS in about a second; the disk stays connected (an unsupported log read used to hang the adapter until it reset) |
 | 14 | `sudo ./smartdisk usb <uas-disk>` – the disk **not** on the hub of the disk smartdisk runs from | "Switching the adapter from UAS to Bulk-Only"; report; the disk comes back |
+| 15 | `sudo ./smartdisk inspect <usb-sata-disk>` | Surface, then one USB session for SMART and the short self-test (≈ 2 min), the disk comes back; cloud history; advice |
 
 Not available on the reference machine (synthetic tests only): Seagate FARM, SATA drives on
 Apple's AHCI driver (IOKit device statistics), UAS-only adapters.
