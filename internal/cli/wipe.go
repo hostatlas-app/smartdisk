@@ -141,14 +141,14 @@ func printErasure(p report.Printer, e *cloud.Erasure) {
 	p.Blank()
 }
 
-// erasurePDF renders a certificate.
-func (a *App) erasurePDF(e *cloud.Erasure) []byte {
+// erasurePDF renders a certificate; meta adds lines under the title.
+func (a *App) erasurePDF(e *cloud.Erasure, meta ...string) []byte {
 	var buf bytes.Buffer
 	printErasure(report.Printer{W: &buf, Style: term.Style{Color: true}}, e)
 	return pdf.Render(pdf.Document{
 		Title: "Erasure Certificate",
-		Meta: []string{"Documented by SmartDisk " + a.Version,
-			"Generated " + a.Now().Format("2006-01-02 15:04 MST")},
+		Meta: append([]string{"Documented by SmartDisk " + a.Version,
+			"Generated " + a.Now().Format("2006-01-02 15:04 MST")}, meta...),
 		Body: buf.String(), Footer: "smartdisk " + a.Version + " · " + Copyright,
 		Author: "HostAtlas Technologies LLC", Creator: "smartdisk " + a.Version, Created: a.Now(),
 	})

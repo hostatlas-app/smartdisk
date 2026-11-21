@@ -78,6 +78,9 @@ func (a *App) cmdUpload(ctx context.Context, args []string) int {
 			fs.Usage()
 			return 2
 		}
+		if body, e, ok := a.readErasure(*from); ok {
+			return a.uploadErasure(ctx, body, e, *yes)
+		}
 		body, c, err := a.readCapture(*from)
 		if err != nil {
 			return a.fail(err)
@@ -151,6 +154,41 @@ func (a *App) cmdUpload(ctx context.Context, args []string) int {
 	return 0
 }
 
+// uploadErasure stores an erasure certificate after asking (unless yes).
+func (a *App) uploadErasure(ctx context.Context, body []byte, e *cloud.Erasure, yes bool) int {
+	if !yes && a.Interactive {
+		a.printf("\nThis erasure certificate will be stored permanently in the HostAtlas SmartDisk Cloud (%s):\n", a.Cloud.BaseURL)
+		a.printf("  • %s  %s  (%s, %s)\n", e.Disk.Model, e.Disk.Serial, strings.ToUpper(e.Result), term.Bytes(float64(len(body))))
+		a.println(a.paint(term.Dim, "  Anyone with its ID can see it; it is listed with the drive's reports. It holds the drive's\n"+
+			"  identity and how SmartDisk erased and checked it – no host name, user name or files."))
+		if !a.ask("Upload? [y/N] ", false) {
+			a.println("Nothing uploaded.")
+			return 0
+		}
+	}
+	r, err := a.Cloud.UploadErasure(ctx, body)
+	if err != nil {
+		return a.cloudFail(err)
+	}
+	p := a.out()
+	a.println()
+	p.Header("Erasure certificate · " + e.Disk.Model)
+	state := "stored"
+	if r.Duplicate {
+		state = "already stored (identical certificate)"
+	}
+	p.Row("Upload", a.paint(term.Green, "● "+state))
+	p.Row("Certificate ID", p.Paint(term.Bold+term.Cyan, r.ID))
+	p.Row("Verify at", r.URL)
+	if r.DriveID != "" {
+		p.Row("Cloud drive ID", p.Paint(term.Bold+term.Cyan, r.DriveID))
+		p.Row("Drive history", r.DriveURL)
+	}
+	p.Row("SHA-256", p.Paint(term.Dim, r.SHA256))
+	p.Blank()
+	return 0
+}
+
 // title is "disk4 · model", or the model alone for a saved report.
 func title(d *disk.Disk, s *smart.Data) string {
 	if d.ID == "" {
@@ -169,6 +207,19 @@ func (a *App) jsonUpload(ctx context.Context, args []string) int {
 	if err != nil || len(pos) > 0 || *from == "" {
 		return a.docFail(errors.New("usage: smartdisk upload --json -from <report.json>"), 2)
 	}
+	if body, _, ok := a.readErasure(*from); ok {
+		r, err := a.Cloud.UploadErasure(ctx, body)
+		if err != nil {
+			return a.docFail(err, 1)
+		}
+		state := "stored"
+		if r.Duplicate {
+			state = "duplicate"
+		}
+		_ = api.Write(a.Stdout, api.Upload{Schema: api.Schema, Kind: "erasure", ID: r.ID, URL: r.URL, DriveID: r.DriveID,
+			DriveURL: r.DriveURL, SHA256: r.SHA256, State: state, Flags: []string{}, Warnings: []string{}})
+		return 0
+	}
 	body, _, err := a.readCapture(*from)
 	if err != nil {
 		return a.docFail(err, 1)
@@ -177,7 +228,7 @@ func (a *App) jsonUpload(ctx context.Context, args []string) int {
 	if err != nil {
 		return a.docFail(err, 1)
 	}
-	out := api.Upload{Schema: api.Schema, ID: r.ID, URL: r.URL, DriveID: r.DriveID, DriveURL: r.DriveURL,
+	out := api.Upload{Schema: api.Schema, Kind: "report", ID: r.ID, URL: r.URL, DriveID: r.DriveID, DriveURL: r.DriveURL,
 		SHA256: r.SHA256, State: "stored", Reports: r.Drive.Reports, FirstSeen: r.Drive.FirstSeen,
 		Flags: []string{}, Warnings: []string{}}
 	switch {

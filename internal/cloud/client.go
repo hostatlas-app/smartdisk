@@ -140,6 +140,44 @@ func (c *Client) Upload(ctx context.Context, body []byte) (*UploadResult, error)
 	return &r, nil
 }
 
+// ErasureResult is where an erasure certificate is stored.
+type ErasureResult struct {
+	ID        string `json:"id"`
+	URL       string `json:"url"`
+	DriveID   string `json:"drive_id"`  // "" without a serial number
+	DriveURL  string `json:"drive_url"` // "" without a serial number
+	SHA256    string `json:"sha256"`
+	CreatedAt string `json:"created_at"`
+	Duplicate bool   `json:"duplicate"`
+	Result    string `json:"result"`
+}
+
+// UploadErasure stores an erasure certificate built by BuildErasure, byte
+// for byte; like Upload it checks that the server stored exactly these bytes.
+func (c *Client) UploadErasure(ctx context.Context, body []byte) (*ErasureResult, error) {
+	resp, err := c.do(ctx, http.MethodPost, "/v1/erasures", body)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponse))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+		return nil, apiError(resp, data)
+	}
+	var r ErasureResult
+	if err := json.Unmarshal(data, &r); err != nil || r.ID == "" {
+		return nil, fmt.Errorf("cloud: unexpected response: %s", strings.TrimSpace(string(data[:min(len(data), 200)])))
+	}
+	sum := sha256.Sum256(body)
+	if local := hex.EncodeToString(sum[:]); r.SHA256 != local {
+		return nil, fmt.Errorf("cloud: checksum mismatch (sent %s, stored %s)", local, r.SHA256)
+	}
+	return &r, nil
+}
+
 // Report is a stored report as returned by GET /v1/reports/:id.
 type Report struct {
 	ID        string `json:"id"`

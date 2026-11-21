@@ -269,3 +269,40 @@ func TestDefaultsAndFlags(t *testing.T) {
 		t.Error("APIError without message")
 	}
 }
+
+func TestUploadErasure(t *testing.T) {
+	body := []byte(`{"schema":1,"kind":"erasure"}`)
+	c := fakeCloud(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/erasures" || r.Method != http.MethodPost {
+			t.Errorf("%s %s", r.Method, r.URL.Path)
+		}
+		got, _ := io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"HE-AAAAA-BBBBB","url":"u","drive_id":null,"drive_url":null,"sha256":"` + sha(got) + `","duplicate":false,"result":"clean"}`))
+	})
+	r, err := c.UploadErasure(context.Background(), body)
+	if err != nil || r.ID != "HE-AAAAA-BBBBB" || r.DriveID != "" || r.Result != "clean" {
+		t.Fatalf("%v %+v", err, r)
+	}
+	for name, h := range map[string]http.HandlerFunc{
+		"refused": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"unknown method"}`))
+		},
+		"garbage": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`<html>`))
+		},
+		"checksum": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"id":"HE-A","sha256":"00"}`))
+		},
+	} {
+		if _, err := fakeCloud(t, h).UploadErasure(context.Background(), body); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+	if _, err := New("http://127.0.0.1:1", "t").UploadErasure(context.Background(), body); err == nil {
+		t.Error("no server: no error")
+	}
+}
