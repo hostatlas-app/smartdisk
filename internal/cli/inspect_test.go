@@ -258,7 +258,7 @@ func TestJSONInspect(t *testing.T) {
 	for _, e := range ev {
 		phases[e.Phase] = true
 	}
-	if !phases["sequential"] || !phases["samples"] || !phases["selftest"] {
+	if !phases["sequential"] || !phases["samples"] || !phases["selftest"] || !phases["surface"] || !phases["smart"] {
 		t.Errorf("phases %v", phases)
 	}
 	r := last(t, ev).Inspection

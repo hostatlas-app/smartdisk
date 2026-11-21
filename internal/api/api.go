@@ -530,7 +530,9 @@ type Event struct {
 	Message string `json:"message,omitempty"`
 
 	// progress
-	Phase          string  `json:"phase,omitempty"` // read test: "sequential", "samples", "full"; self-test: "selftest"
+	// read test: "sequential", "samples", "full"; self-test: "selftest".
+	// inspect also sends it with its steps: "surface", "smart", "selftest", "history".
+	Phase          string  `json:"phase,omitempty"`
 	Label          string  `json:"label,omitempty"`
 	Done           int64   `json:"done,omitempty"`
 	Total          int64   `json:"total,omitempty"`

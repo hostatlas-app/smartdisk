@@ -33,9 +33,17 @@ type inspectOptions struct {
 	selfTest, cloud bool
 }
 
+// The stages of an inspection, sent with its steps in JSON mode.
+const (
+	stageSurface  = "surface"
+	stageSMART    = "smart"
+	stageSelfTest = "selftest"
+	stageHistory  = "history"
+)
+
 // inspectHooks report the progress of an inspection.
 type inspectHooks struct {
-	step     func(string)
+	step     func(stage, message string)
 	read     func(readtest.Event)
 	selfTest func(done int, elapsed time.Duration)
 }
@@ -58,7 +66,7 @@ func (a *App) runInspect(ctx context.Context, d *disk.Disk, opt inspectOptions, 
 	var in inspect.Input
 	r := &inspection{}
 
-	h.step(fmt.Sprintf("Reading the surface of %s (read-only) …", d.ID))
+	h.step(stageSurface, fmt.Sprintf("Reading the surface of %s (read-only) …", d.ID))
 	r.read, in.ReadSkip = a.inspectSurface(ctx, d, h.read)
 	in.ReadTest = r.read
 
@@ -87,7 +95,7 @@ func (a *App) runInspect(ctx context.Context, d *disk.Disk, opt inspectOptions, 
 	case !in.HasSMART || s.SerialNumber == "":
 		in.CloudSkip = "no serial number to look up"
 	default:
-		h.step("Looking up the drive's history in the SmartDisk Cloud …")
+		h.step(stageHistory, "Looking up the drive's history in the SmartDisk Cloud …")
 		hist, err := a.Cloud.DriveByModelSerial(ctx, s.ModelName, s.SerialNumber)
 		switch {
 		case cloud.IsNotFound(err):
@@ -128,7 +136,7 @@ func (a *App) inspectSurface(ctx context.Context, d *disk.Disk, progress func(re
 // inspectSMART reads SMART and runs the short self-test: through macOS for
 // internal disks, in one USB session for USB disks.
 func (a *App) inspectSMART(ctx context.Context, d *disk.Disk, selfTest bool, h inspectHooks) (*smart.Data, inspect.SelfTest, error) {
-	h.step("Reading SMART …")
+	h.step(stageSMART, "Reading SMART …")
 	var (
 		s   *smart.Data
 		err error
@@ -159,7 +167,7 @@ func (a *App) inspectSMART(ctx context.Context, d *disk.Disk, selfTest bool, h i
 		s, err = a.Sys.ReadSMART(ctx, d)
 		st.Skipped = a.usbNote(d)
 	default:
-		step := func(format string, v ...any) { h.step(fmt.Sprintf(format, v...)) }
+		step := func(format string, v ...any) { h.step(stageSMART, fmt.Sprintf(format, v...)) }
 		sessErr := a.usbSession(d, step, func(dev *sat.Device) error {
 			s, err = a.readOverUSB(d, dev, step)
 			if a.nvmeBridge(d) {
@@ -195,7 +203,7 @@ func (a *App) inspectSelfTest(ctx context.Context, d *disk.Disk, ops selftest.Op
 	case err != nil:
 		return inspect.SelfTest{Skipped: "the self-test could not be prepared: " + err.Error()}, nil
 	}
-	h.step(fmt.Sprintf("Running the drive's short self-test (%s) …", selftest.MinutesString(plan.Minutes)))
+	h.step(stageSelfTest, fmt.Sprintf("Running the drive's short self-test (%s) …", selftest.MinutesString(plan.Minutes)))
 	if err := ops.Start(plan.Sub); err != nil {
 		return inspect.SelfTest{Skipped: "the self-test could not be started: " + err.Error()}, nil
 	}
@@ -271,7 +279,7 @@ func (a *App) cmdInspect(ctx context.Context, args []string) int {
 
 	pr := &progress{a: a}
 	r := a.runInspect(ctx, d, inspectOptions{selfTest: !*noSelfTest, cloud: !*noCloud}, inspectHooks{
-		step: func(s string) { pr.clear(); a.logf("%s", s) },
+		step: func(_, s string) { pr.clear(); a.logf("%s", s) },
 		read: func(e readtest.Event) {
 			switch e.Phase {
 			case readtest.PhaseSequential:
@@ -377,7 +385,7 @@ func (a *App) jsonInspect(ctx context.Context, args []string) int {
 	}
 	var last time.Time
 	r := a.runInspect(ctx, d, inspectOptions{selfTest: !*noSelfTest, cloud: !*noCloud}, inspectHooks{
-		step: func(msg string) { s.Emit(api.Event{Type: "step", Message: msg}) },
+		step: func(stage, msg string) { s.Emit(api.Event{Type: "step", Phase: stage, Message: msg}) },
 		read: func(e readtest.Event) {
 			ev := api.Event{Type: "progress", Label: e.Label, Done: e.Done, Total: e.Total, BytesPerSecond: e.Rate,
 				Sample: e.Sample, Samples: e.Samples, ReadErrors: e.Errors, SlowReads: e.Slow}
