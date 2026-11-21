@@ -391,6 +391,19 @@ func (c *fakeCloud) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(res)
+	case r.Method == http.MethodPost && r.URL.Path == "/v1/erasures":
+		body, _ := io.ReadAll(r.Body)
+		c.uploads = append(c.uploads, body)
+		if c.status != 0 {
+			w.WriteHeader(c.status)
+			_, _ = w.Write([]byte(`{"error":"server unhappy"}`))
+			return
+		}
+		sum := sha256.Sum256(body)
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "HE-TEST1-00000", "url": "https://smartdisk.cloud/e/HE-TEST1-00000",
+			"drive_id": "HD-TEST0-00000", "drive_url": "https://smartdisk.cloud/d/HD-TEST0-00000",
+			"sha256": hex.EncodeToString(sum[:]), "duplicate": c.duplicate, "result": "clean"})
 	case r.URL.Path == "/v1/reports/HA-XKSCQ-3D87R":
 		_, _ = w.Write([]byte(reportJSON))
 	case r.URL.Path == "/v1/drives/HD-CVSBR-38SFH",

@@ -402,7 +402,9 @@ and copy the files off.
 4. Writes an **erasure certificate**: drive (model and serial from SMART, else the USB serial
    number), capacity, media, method, how it was checked, start and end, result. `-o cert.pdf`
    writes it as a PDF, `-save cert.json` keeps the JSON – `smartdisk pdf -from cert.json` turns
-   it into a PDF later.
+   it into a PDF later, `smartdisk upload -from cert.json` stores it in the SmartDisk Cloud
+   (certificate ID `HE-…`, a page at `/e/<id>`, listed with the drive's reports; `pdf -from
+   cert.json -cloud` does both).
 
 The certificate documents what SmartDisk wrote and what the drive returned – it is not an
 independent guarantee, and it says so. For SSDs, USB sticks and memory cards it also says that

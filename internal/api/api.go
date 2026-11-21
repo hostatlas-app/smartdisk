@@ -467,6 +467,7 @@ type Format struct {
 // Upload is the result of `smartdisk upload --json`.
 type Upload struct {
 	Schema    int      `json:"schema"`
+	Kind      string   `json:"kind"` // "report" or "erasure"
 	ID        string   `json:"id"`
 	URL       string   `json:"url"`
 	DriveID   string   `json:"drive_id,omitempty"`

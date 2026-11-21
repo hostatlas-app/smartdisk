@@ -43,14 +43,54 @@ func TestWipeAStick(t *testing.T) {
 		t.Error("PDF")
 	}
 
-	// The saved certificate becomes a PDF again; the cloud does not take it yet.
+	// The saved certificate becomes a PDF again, also with its cloud ID.
 	h = newHarness(t)
 	out := filepath.Join(dir, "again.pdf")
 	h.expect(t, h.run("pdf", "-from", certPath, "-o", out), 0, []string{"PDF saved: " + out}, nil)
 	h = newHarness(t)
-	h.expect(t, h.run("pdf", "-from", certPath, "-cloud"), 1, nil, []string{"does not store erasure certificates yet"})
+	h.expect(t, h.run("pdf", "-from", certPath, "-cloud", "-o", out), 0, []string{"PDF saved"}, []string{"stored as HE-TEST1-00000"})
+	if p, _ := os.ReadFile(out); !bytes.Contains(p, []byte("Cloud certificate ID: HE-TEST1-00000")) {
+		t.Error("PDF lacks the certificate ID")
+	}
+	if len(h.cloud.uploads) != 1 || !bytes.Equal(h.cloud.uploads[0], b) {
+		t.Error("the certificate must be uploaded byte for byte")
+	}
 	h = newHarness(t)
-	h.expect(t, h.run("upload", "-from", certPath, "-y"), 1, nil, []string{"is an erasure certificate"})
+	h.cloud.status = 500
+	h.expect(t, h.run("pdf", "-from", certPath, "-cloud", "-o", out), 1, nil, []string{"server unhappy"})
+}
+
+func TestUploadACertificate(t *testing.T) {
+	h := stickHarness(t, 8*MiB)
+	cert := filepath.Join(t.TempDir(), "c.json")
+	h.run("wipe", "disk12", "-confirm", "disk12", "-save", cert)
+	body, _ := os.ReadFile(cert)
+
+	h = newHarness(t).interactive("y\n")
+	h.expect(t, h.run("upload", "-from", cert), 0, []string{
+		"This erasure certificate will be stored permanently", "35514736354D3746  (CLEAN", "Upload? [y/N]",
+		"Erasure certificate · Western Digital Elements 25A3", "● stored", "HE-TEST1-00000", "HD-TEST0-00000",
+	}, nil)
+	if len(h.cloud.uploads) != 1 || !bytes.Equal(h.cloud.uploads[0], body) {
+		t.Error("not uploaded byte for byte")
+	}
+	h = newHarness(t).interactive("n\n")
+	h.expect(t, h.run("upload", "-from", cert), 0, []string{"Nothing uploaded."}, nil)
+	h = newHarness(t)
+	h.cloud.duplicate = true
+	h.expect(t, h.run("upload", "-from", cert, "-y"), 0, []string{"already stored (identical certificate)"}, nil)
+	h = newHarness(t)
+	h.cloud.status = 500
+	h.expect(t, h.run("upload", "-from", cert, "-y"), 1, nil, []string{"server unhappy"})
+
+	h = newHarness(t)
+	h.expect(t, h.run("upload", "--json", "-from", cert), 0, []string{`"kind": "erasure"`, `"id": "HE-TEST1-00000"`, `"state": "stored"`}, nil)
+	h = newHarness(t)
+	h.cloud.duplicate = true
+	h.expect(t, h.run("upload", "--json", "-from", cert), 0, []string{`"state": "duplicate"`}, nil)
+	h = newHarness(t)
+	h.cloud.status = 500
+	h.expect(t, h.run("upload", "--json", "-from", cert), 1, []string{"server unhappy"}, nil)
 }
 
 func TestWipeIdentityAndVerification(t *testing.T) {

@@ -48,8 +48,8 @@ func (a *App) cmdPDF(ctx context.Context, args []string) int {
 			fs.Usage()
 			return 2
 		}
-		if e, ok := a.readErasure(*from); ok {
-			return a.writeErasurePDF(e, *outPath, *withCloud)
+		if body, e, ok := a.readErasure(*from); ok {
+			return a.writeErasurePDF(ctx, e, body, *outPath, *withCloud)
 		}
 		body, c, err := a.readCapture(*from)
 		if err != nil {
@@ -154,24 +154,31 @@ type pdfItem struct {
 const maxCapture = 4 << 20
 
 // readErasure reads an erasure certificate, if the file is one.
-func (a *App) readErasure(path string) (*cloud.Erasure, bool) {
+func (a *App) readErasure(path string) ([]byte, *cloud.Erasure, bool) {
 	b, err := os.ReadFile(path) //nolint:gosec // G304: the user names the file
 	if err != nil || len(b) > maxCapture || !cloud.IsErasure(b) {
-		return nil, false
+		return nil, nil, false
 	}
 	e, err := cloud.ParseErasure(b)
-	return e, err == nil
+	return b, e, err == nil
 }
 
-func (a *App) writeErasurePDF(e *cloud.Erasure, path string, withCloud bool) int {
+// writeErasurePDF renders a certificate; withCloud stores it first and
+// prints its certificate ID in the PDF.
+func (a *App) writeErasurePDF(ctx context.Context, e *cloud.Erasure, body []byte, path string, withCloud bool) int {
+	var meta []string
 	if withCloud {
-		a.errorln("The SmartDisk Cloud does not store erasure certificates yet.")
-		return 1
+		r, err := a.Cloud.UploadErasure(ctx, body)
+		if err != nil {
+			return a.cloudFail(err)
+		}
+		a.errorf("  stored as %s\n", r.ID)
+		meta = append(meta, "Cloud certificate ID: "+r.ID+" · "+r.URL)
 	}
 	if path == "" {
 		path = "smartdisk-erasure-" + a.Now().Format("20060102-1504") + ".pdf"
 	}
-	if err := os.WriteFile(path, a.erasurePDF(e), 0o644); err != nil { //nolint:gosec // G306: a certificate meant to be shared
+	if err := os.WriteFile(path, a.erasurePDF(e, meta...), 0o644); err != nil { //nolint:gosec // G306: a certificate meant to be shared
 		return a.fail(err)
 	}
 	a.chownToSudoUser(path)
@@ -192,9 +199,6 @@ func (a *App) readCapture(path string) ([]byte, *cloud.Capture, error) {
 	}
 	if len(body) > maxCapture {
 		return nil, nil, fmt.Errorf("%s: %w (larger than 4 MB)", path, cloud.ErrNotACapture)
-	}
-	if cloud.IsErasure(body) {
-		return nil, nil, fmt.Errorf("%s is an erasure certificate – the SmartDisk Cloud does not store those yet", path)
 	}
 	c, err := cloud.ParseCapture(body, a.drivedb())
 	if err != nil {
