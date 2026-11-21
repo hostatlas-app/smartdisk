@@ -15,6 +15,7 @@ type Handle interface {
 	AttachKernelDriver(iface int) error
 	ClaimInterface(iface int) error
 	ReleaseInterface(iface int) error
+	SetAltSetting(iface, alt int) error
 }
 
 // Volumes unmounts and remounts the disk's file systems (diskutil on macOS).
@@ -28,7 +29,9 @@ type Volumes interface {
 //
 //  1. read the configuration descriptor and find the Bulk-Only interface,
 //  2. unmount the disk's volumes,
-//  3. detach the kernel driver and claim the interface,
+//  3. detach the kernel driver, claim the interface and select its
+//     Bulk-Only setting – macOS drives UAS-capable adapters in their UAS
+//     setting, and Bulk-Only commands sent there hang the adapter,
 //  4. run fn,
 //  5. release the interface and re-attach the kernel driver (which remounts).
 //
@@ -64,6 +67,12 @@ func Session(h Handle, vol Volumes, diskID string, logf func(string, ...any), fn
 	}()
 	if err := h.ClaimInterface(iface.Number); err != nil {
 		return fmt.Errorf("cannot claim the USB interface: %w", err)
+	}
+	if iface.UAS {
+		logf("Switching the adapter from UAS to Bulk-Only …")
+	}
+	if err := h.SetAltSetting(iface.Number, 0); err != nil {
+		return fmt.Errorf("cannot switch the adapter to Bulk-Only: %w", err)
 	}
 	return fn(&Device{T: h, Iface: iface})
 }

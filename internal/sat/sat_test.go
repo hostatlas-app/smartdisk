@@ -300,10 +300,12 @@ func TestFindBOTInterface(t *testing.T) {
 		want sat.Interface
 		err  error
 	}{
-		{"plain BOT", sattest.BOTConfig(), sat.Interface{0, sattest.EpIn, sattest.EpOut}, nil},
-		{"BOT with UAS alternate", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 2, 8, 6, 0x50, 0}, []byte{7, 5, 0x81, 2, 0, 2, 0}, []byte{7, 5, 0x02, 2, 0, 2, 0}, uasAlt), sat.Interface{0, 0x81, 0x02}, nil},
-		{"BOT on interface 1 after HID", sattest.Concat(cfgHdr, hid, []byte{9, 4, 1, 0, 2, 8, 6, 0x50, 0}, []byte{7, 5, 0x86, 2, 0, 2, 0}, []byte{7, 5, 0x07, 2, 0, 2, 0}), sat.Interface{1, 0x86, 0x07}, nil},
-		{"interrupt endpoints ignored", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 3, 8, 6, 0x50, 0}, []byte{7, 5, 0x83, 3, 8, 0, 1}, []byte{7, 5, 0x81, 2, 0, 2, 0}, []byte{7, 5, 0x02, 2, 0, 2, 0}), sat.Interface{0, 0x81, 0x02}, nil},
+		{"plain BOT", sattest.BOTConfig(), sat.Interface{Number: 0, In: sattest.EpIn, Out: sattest.EpOut}, nil},
+		{"BOT with UAS alternate", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 2, 8, 6, 0x50, 0}, []byte{7, 5, 0x81, 2, 0, 2, 0}, []byte{7, 5, 0x02, 2, 0, 2, 0}, uasAlt), sat.Interface{Number: 0, In: 0x81, Out: 0x02, UAS: true}, nil},
+		{"BOT on interface 1 after HID", sattest.Concat(cfgHdr, hid, []byte{9, 4, 1, 0, 2, 8, 6, 0x50, 0}, []byte{7, 5, 0x86, 2, 0, 2, 0}, []byte{7, 5, 0x07, 2, 0, 2, 0}), sat.Interface{Number: 1, In: 0x86, Out: 0x07}, nil},
+		{"interrupt endpoints ignored", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 3, 8, 6, 0x50, 0}, []byte{7, 5, 0x83, 3, 8, 0, 1}, []byte{7, 5, 0x81, 2, 0, 2, 0}, []byte{7, 5, 0x02, 2, 0, 2, 0}), sat.Interface{Number: 0, In: 0x81, Out: 0x02}, nil},
+		{"UAS on another interface does not count", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 2, 8, 6, 0x50, 0}, []byte{7, 5, 0x81, 2, 0, 2, 0},
+			[]byte{7, 5, 0x02, 2, 0, 2, 0}, []byte{9, 4, 1, 1, 4, 8, 6, 0x62, 0}), sat.Interface{Number: 0, In: 0x81, Out: 0x02}, nil},
 		{"UAS only", sattest.Concat(cfgHdr, uasAlt), sat.Interface{}, sat.ErrUASOnly},
 		{"no mass storage", sattest.Concat(cfgHdr, hid), sat.Interface{}, sat.ErrNoBOT},
 		{"BOT without OUT endpoint", sattest.Concat(cfgHdr, []byte{9, 4, 0, 0, 1, 8, 6, 0x50, 0}, []byte{7, 5, 0x81, 2, 0, 2, 0}), sat.Interface{}, sat.ErrNoBOT},

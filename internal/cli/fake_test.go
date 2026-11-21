@@ -85,6 +85,7 @@ type fakeSys struct {
 	formatErr error
 	volumes   map[string][]disk.Volume
 	// rescue
+	locations   map[string]cli.Location // per folder, else location
 	location    cli.Location
 	locationErr error
 	unmountErr  error
@@ -191,6 +192,9 @@ func (d *rwDisk) Close() error { d.closed = true; return nil }
 
 func (f *fakeSys) Location(_ context.Context, dir string) (cli.Location, error) {
 	f.calls = append(f.calls, "location "+filepath.Base(dir))
+	if l, ok := f.locations[dir]; ok {
+		return l, nil
+	}
 	return f.location, f.locationErr
 }
 

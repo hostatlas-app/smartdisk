@@ -212,7 +212,7 @@ func (a *App) readUSBStream(s *api.Stream, d *disk.Disk) (*smart.Data, error) {
 	}
 	step := func(format string, v ...any) { s.Emit(api.Event{Type: "step", Message: fmt.Sprintf(format, v...)}) }
 	var data *smart.Data
-	err := a.Sys.USBSession(d, step, func(dev *sat.Device) error {
+	err := a.usbSession(d, step, func(dev *sat.Device) error {
 		var err error
 		data, err = a.readOverUSB(d, dev, step)
 		return err
@@ -375,7 +375,7 @@ func (a *App) jsonSelftest(ctx context.Context, args []string) int {
 	}
 	code = 1
 	step := func(format string, v ...any) { s.Emit(api.Event{Type: "step", Message: fmt.Sprintf(format, v...)}) }
-	err = a.Sys.USBSession(d, step, func(dev *sat.Device) error {
+	err = a.usbSession(d, step, func(dev *sat.Device) error {
 		code = run(selftest.Ops{
 			Read:  func() (*smart.Data, error) { return a.decodeUSB(dev.ReadSectors(a.drivedb(), func(string, ...any) {})) },
 			Start: dev.StartSelfTest,

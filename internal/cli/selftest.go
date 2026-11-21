@@ -93,7 +93,7 @@ func (a *App) cmdSelftest(ctx context.Context, args []string) int {
 		return 1
 	}
 	code := 1
-	err = a.Sys.USBSession(d, a.logf, func(dev *sat.Device) error {
+	err = a.usbSession(d, a.logf, func(dev *sat.Device) error {
 		code = run(selftest.Ops{
 			Read:  func() (*smart.Data, error) { return a.decodeUSB(dev.ReadSectors(a.drivedb(), func(string, ...any) {})) },
 			Start: dev.StartSelfTest,

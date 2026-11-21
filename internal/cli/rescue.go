@@ -217,6 +217,9 @@ func (j *rescueJob) save(m *rescue.Map) error {
 // runRescue takes the disk from macOS, rescues it and hands it back.
 func (a *App) runRescue(ctx context.Context, j *rescueJob, retries int, step func(string), progress func(rescue.Event)) (*rescue.Result, error) {
 	defer j.img.Close()
+	if err := a.refuseOwnDisk(ctx, j.disk); err != nil {
+		return nil, err
+	}
 	vols := a.Sys.Volumes()
 	step(fmt.Sprintf("Unmounting %s …", j.disk.ID))
 	if err := vols.Unmount(j.disk.ID); err != nil {

@@ -408,6 +408,10 @@ The certificate documents what SmartDisk wrote and what the drive returned – i
 independent guarantee, and it says so. For SSDs, USB sticks and memory cards it also says that
 overwriting cannot reach the spare cells their controller hides.
 
+Nothing that takes a disk from macOS – `usb`, `selftest` over USB, `rescue`, `repair`, `wipe`,
+`format`, `capacity` – runs on the disk smartdisk itself runs from: macOS would stop it the moment
+its volume went away.
+
 Every command that erases a whole disk – `wipe`, `format`, `capacity` – refuses internal disks and
 the disk of the running system, needs the disk ID as confirmation and lists the volumes that are
 lost. A disk that starts a Mac or holds Time Machine backups needs `-important` as well; in a
@@ -466,7 +470,9 @@ the IORegistry for USB disks.
 `sudo smartdisk usb <disk>` works around this without a kernel extension:
 
 1. Cleanly unmount the disk (`diskutil unmountDisk`) – aborts if the disk is in use.
-2. Detach the macOS driver via libusb (requires root).
+2. Detach the macOS driver via libusb (requires root) and select the adapter's Bulk-Only
+   setting – macOS drives UAS-capable adapters (e.g. ASMedia ASM1051/1053) in their UAS
+   setting, and Bulk-Only commands sent there hang the adapter.
 3. Speak USB Bulk-Only Transport directly and wrap ATA commands in SCSI
    *ATA PASS-THROUGH (16)* (SAT). Only **read commands** are sent: IDENTIFY DEVICE,
    SMART READ DATA, SMART READ THRESHOLDS, SMART READ LOG (self-test and error log).
