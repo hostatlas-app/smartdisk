@@ -58,9 +58,12 @@ const (
 )
 
 // Interface is a Bulk-Only mass-storage interface and its two endpoints.
+// UAS is set when the interface also offers UAS in another alternate
+// setting – the one macOS uses then.
 type Interface struct {
 	Number  int
 	In, Out byte
+	UAS     bool
 }
 
 // FindBOTInterface parses a configuration descriptor for a USB mass-storage
@@ -69,6 +72,8 @@ type Interface struct {
 func FindBOTInterface(cfg []byte) (Interface, error) {
 	cur, sawUAS := -1, false
 	var in, out byte
+	var found *Interface
+	uasOn := map[int]bool{} // interfaces with a UAS alternate setting
 	for i := 0; i+1 < len(cfg) && cfg[i] >= 2; i += int(cfg[i]) {
 		l, typ := int(cfg[i]), cfg[i+1]
 		if i+l > len(cfg) {
@@ -77,8 +82,8 @@ func FindBOTInterface(cfg []byte) (Interface, error) {
 		d := cfg[i : i+l]
 		switch typ {
 		case 4: // INTERFACE
-			if cur >= 0 && in != 0 && out != 0 {
-				return Interface{cur, in, out}, nil
+			if cur >= 0 && in != 0 && out != 0 && found == nil {
+				found = &Interface{Number: cur, In: in, Out: out}
 			}
 			cur, in, out = -1, 0, 0
 			if l < 9 || d[5] != 8 || d[6] != 6 {
@@ -89,6 +94,7 @@ func FindBOTInterface(cfg []byte) (Interface, error) {
 				cur = int(d[2])
 			case d[7] == 0x62:
 				sawUAS = true
+				uasOn[int(d[2])] = true
 			}
 		case 5: // ENDPOINT
 			if cur < 0 || l < 7 || d[3]&3 != 2 { // bulk only
@@ -101,8 +107,12 @@ func FindBOTInterface(cfg []byte) (Interface, error) {
 			}
 		}
 	}
-	if cur >= 0 && in != 0 && out != 0 {
-		return Interface{cur, in, out}, nil
+	if cur >= 0 && in != 0 && out != 0 && found == nil {
+		found = &Interface{Number: cur, In: in, Out: out}
+	}
+	if found != nil {
+		found.UAS = uasOn[found.Number]
+		return *found, nil
 	}
 	if sawUAS {
 		return Interface{}, ErrUASOnly

@@ -5,10 +5,12 @@ package cli
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/hostatlas-app/smartdisk/internal/disk"
+	"github.com/hostatlas-app/smartdisk/internal/sat"
 	"github.com/hostatlas-app/smartdisk/internal/term"
 )
 
@@ -45,6 +47,38 @@ func importance(vols []disk.Volume) string {
 	return ""
 }
 
+// refuseOwnDisk refuses taking a disk from macOS that SmartDisk itself runs
+// from: when its volume goes away, macOS stops SmartDisk on the spot – in
+// the middle of whatever it was doing to the disk.
+func (a *App) refuseOwnDisk(ctx context.Context, d *disk.Disk) error {
+	if !slices.Contains(a.ownDisks(ctx), d.ID) {
+		return nil
+	}
+	return fmt.Errorf("SmartDisk itself runs from %s – it cannot take that disk from macOS while it runs. "+
+		"Start SmartDisk from another disk to do this", d.ID)
+}
+
+// ownDisks are the physical disks SmartDisk's own executable lies on – none
+// when that cannot be found out, so nothing is refused for it.
+func (a *App) ownDisks(ctx context.Context) []string {
+	exe, err := a.Executable()
+	if err != nil {
+		return nil
+	}
+	if loc, err := a.Sys.Location(ctx, filepath.Dir(exe)); err == nil {
+		return loc.Disks
+	}
+	return nil
+}
+
+// usbSession is Sys.USBSession for a disk SmartDisk does not run from.
+func (a *App) usbSession(d *disk.Disk, logf func(string, ...any), fn func(*sat.Device) error) error {
+	if err := a.refuseOwnDisk(context.Background(), d); err != nil {
+		return err
+	}
+	return a.Sys.USBSession(d, logf, fn)
+}
+
 // checkErasable refuses what must never be erased: internal disks and the
 // disk of the running system. It wants the disk ID, and for a disk that
 // starts a Mac or holds Time Machine backups also -important; what says
@@ -59,6 +93,9 @@ func (a *App) checkErasable(ctx context.Context, d *disk.Disk, confirm string, i
 	}
 	if slices.Contains(loc.Disks, d.ID) {
 		return fmt.Errorf("%s holds the running system", d.ID)
+	}
+	if err := a.refuseOwnDisk(ctx, d); err != nil {
+		return err
 	}
 	if confirm != d.ID {
 		return fmt.Errorf("%s %s – confirm it with -confirm %s", what, d.ID, d.ID)

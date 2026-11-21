@@ -76,6 +76,9 @@ func (a *App) counters(ctx context.Context, d *disk.Disk) (pending, reallocated 
 
 // runRepair takes the disk from macOS, repairs it and hands it back.
 func (a *App) runRepair(ctx context.Context, j *repairJob, step func(string), progress func(repair.Event)) (*repair.Result, error) {
+	if err := a.refuseOwnDisk(ctx, j.disk); err != nil {
+		return nil, err
+	}
 	vols := a.Sys.Volumes()
 	step(fmt.Sprintf("Unmounting %s …", j.disk.ID))
 	if err := vols.Unmount(j.disk.ID); err != nil {

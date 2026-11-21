@@ -231,7 +231,7 @@ func (a *App) readUSB(d *disk.Disk) (*smart.Data, error) {
 		return nil, errors.New("needs root privileges (sudo) to briefly detach the macOS driver")
 	}
 	var s *smart.Data
-	err := a.Sys.USBSession(d, a.logf, func(dev *sat.Device) error {
+	err := a.usbSession(d, a.logf, func(dev *sat.Device) error {
 		var err error
 		s, err = a.readOverUSB(d, dev, a.logf)
 		return err

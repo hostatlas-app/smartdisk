@@ -31,6 +31,7 @@ static int  (*p_detach_kernel_driver)(void *, int);
 static int  (*p_attach_kernel_driver)(void *, int);
 static int  (*p_claim_interface)(void *, int);
 static int  (*p_release_interface)(void *, int);
+static int  (*p_set_interface_alt_setting)(void *, int, int);
 static int  (*p_bulk_transfer)(void *, unsigned char, unsigned char *, int, int *, unsigned int);
 static int  (*p_clear_halt)(void *, unsigned char);
 static int  (*p_control_transfer)(void *, uint8_t, uint8_t, uint16_t, uint16_t, unsigned char *, uint16_t, unsigned int);
@@ -48,6 +49,7 @@ static const char *usb_load(const char *path) {
 	LOAD(get_device_descriptor) LOAD(open) LOAD(close) LOAD(get_string_descriptor_ascii)
 	LOAD(detach_kernel_driver) LOAD(attach_kernel_driver) LOAD(claim_interface)
 	LOAD(release_interface) LOAD(bulk_transfer) LOAD(clear_halt) LOAD(control_transfer)
+	LOAD(set_interface_alt_setting)
 	LOAD(error_name)
 	return NULL;
 }
@@ -65,6 +67,7 @@ static int  u_detach(void *h, int iface) { return p_detach_kernel_driver(h, ifac
 static int  u_attach(void *h, int iface) { return p_attach_kernel_driver(h, iface); }
 static int  u_claim(void *h, int iface) { return p_claim_interface(h, iface); }
 static int  u_release(void *h, int iface) { return p_release_interface(h, iface); }
+static int  u_setalt(void *h, int iface, int alt) { return p_set_interface_alt_setting(h, iface, alt); }
 static int  u_bulk(void *h, unsigned char ep, unsigned char *data, int len, int *done, unsigned int timeout) {
 	return p_bulk_transfer(h, ep, data, len, done, timeout);
 }
@@ -219,6 +222,11 @@ func (u *USBHandle) ClaimInterface(iface int) error {
 
 func (u *USBHandle) ReleaseInterface(iface int) error {
 	return usbErr("libusb_release_interface", C.u_release(u.h, C.int(iface)))
+}
+
+// SetAltSetting selects an alternate setting of a claimed interface.
+func (u *USBHandle) SetAltSetting(iface, alt int) error {
+	return usbErr("libusb_set_interface_alt_setting", C.u_setalt(u.h, C.int(iface), C.int(alt)))
 }
 
 func (u *USBHandle) ClearHalt(ep byte) error {
