@@ -4,6 +4,7 @@ package macos
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -63,6 +64,25 @@ func (s *System) OpenRaw(d *disk.Disk) (cli.RawDevice, error) {
 func (s *System) OpenRawWrite(d *disk.Disk) (cli.RawWritable, error) {
 	return os.OpenFile("/dev/r"+d.ID, os.O_RDWR, 0)
 }
+
+func (s *System) CreateScratch(dir string) (cli.RawWritable, error) {
+	f, err := os.CreateTemp(dir, ".smartdisk-bench-*")
+	if err != nil {
+		return nil, err
+	}
+	// F_NOCACHE: measure the disk, not the memory in front of it.
+	if _, _, e := syscall.Syscall(syscall.SYS_FCNTL, f.Fd(), syscall.F_NOCACHE, 1); e != 0 {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		return nil, e
+	}
+	return scratch{f}, nil
+}
+
+// scratch is removed when it is closed.
+type scratch struct{ *os.File }
+
+func (s scratch) Close() error { return errors.Join(s.File.Close(), os.Remove(s.Name())) }
 
 func (s *System) Format(id string, spec disk.FormatSpec) error {
 	return Volumes{Run: Exec}.Format(id, spec)

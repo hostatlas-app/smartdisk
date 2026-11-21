@@ -139,6 +139,7 @@ sudo cp smartdisk /usr/local/bin/
 | `sudo smartdisk test` | Read test with an interactive disk list |
 | `sudo smartdisk test disk4` | Read test: 4 GiB at start/end + 120 samples of 128 MiB |
 | `sudo smartdisk test disk4 -full` | Read the entire surface (12 TB HDD ≈ 17 h) |
+| `sudo smartdisk bench disk4` | Speed: sequential and random 4K read and write (see below) |
 | `sudo smartdisk inspect disk4` | Used-drive check: surface, SMART, short self-test and cloud history, with advice (see below) |
 | `sudo smartdisk rescue disk4 /Volumes/Backup/disk4.img` | Copy a failing disk to an image, readable parts first (see below) |
 | `smartdisk format disk6 -fs exfat -name Untitled` | Erase an external disk into one volume: `exfat`, `apfs`, `hfs` (Mac OS Extended) or `fat32` (like Disk Utility's Erase) |
@@ -177,7 +178,7 @@ Without a disk argument, smartdisk shows an interactive list. If the output is r
 
 ### Machine-readable output (`--json`)
 
-`list`, `info`, `usb`, `test`, `inspect`, `rescue`, `repair`, `capacity`, `format`, `wipe`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
+`list`, `info`, `usb`, `test`, `inspect`, `bench`, `rescue`, `repair`, `capacity`, `format`, `wipe`, `selftest` and `upload -from` accept `--json` – the interface the macOS app uses,
 and handy for scripts. JSON mode never prompts (no picker, no upload question) and keeps the
 exit codes (3 = BAD, 4 = CAUTION, 130 = interrupted).
 
@@ -412,6 +413,24 @@ look or a lower price), **avoid** (failing, or its SMART values were reset) or *
 Exit codes: `0` recommended, `4` caution, `3` avoid, `1` unknown. Afterwards smartdisk offers to
 store the check with its read test in the cloud, so the next buyer can see it.
 
+## Benchmark (`smartdisk bench`)
+
+`sudo smartdisk bench <disk>` measures four things, one request at a time (queue depth 1, like
+real-world copying and opening files), 5 seconds each (`-seconds N`, 1–60):
+
+| Test | Block | Where |
+|---|---|---|
+| Sequential read | 1 MiB | the raw disk – read-only |
+| Random read 4K | 4 KiB at random positions | the raw disk – read-only |
+| Sequential write | 1 MiB | a test file on a mounted volume of the disk |
+| Random write 4K | 4 KiB | inside that test file |
+
+No data on the disk is touched: the writes go to a hidden test file (a quarter of the free space,
+at most 1 GiB) on the volume with the most free space, written past macOS's cache with random
+data – so compressing SSDs cannot cheat – and removed afterwards. Without a mounted volume, or with
+`-no-write`, only the read tests run. For USB disks smartdisk says when the connection, not the
+drive, sets the speed (e.g. a fast SSD on a USB 2.0 port).
+
 ## Erasing securely (`smartdisk wipe`)
 
 `sudo smartdisk wipe <disk>` erases a disk before it is sold or given away, and documents it:
@@ -539,6 +558,7 @@ separately tested packages under `internal/`:
 | `wipe` | Overwrite with zeros, check by reading back (sampled or full) |
 | `selftest` | Drive self-tests: start, progress, abort, result |
 | `inspect` | Advice on a used drive from the results of all checks |
+| `bench` | Sequential and random 4K read and write at queue depth 1 |
 | `pdf` | Small built-in PDF writer |
 | `cloud` | Cloud payload, upload, lookup |
 | `driveid` | Stable drive IDs (shared test vectors with the Worker) |
