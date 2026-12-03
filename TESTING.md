@@ -88,6 +88,9 @@ but no SMART; the checks below need a real Linux machine.
 | L7 | `sudo smartdisk wipe <root-disk>` | Refused: holds the running system |
 | L8 | `smartdisk about` | Kernel SMART access, smartctl, drive database, mkfs tools detected |
 
+`go build ./tools/linuxprobe` (Linux only) prints what the platform layer sees – disks, volumes with
+their roles, and on which disks `/`, `/tmp`, `/boot` lie – without touching any disk.
+
 Not available on the reference machine (synthetic tests only): Seagate FARM, SATA drives on
 Apple's AHCI driver (IOKit device statistics), UAS-only adapters.
 
@@ -95,4 +98,5 @@ Apple's AHCI driver (IOKit device statistics), UAS-only adapters.
 
 | Date | Version | Machine | Result |
 |---|---|---|---|
+| 2026-12-03 | main after the Linux port | Mac mini 2018 (Macmini8,1), Ubuntu 24.04.5, kernel 6.8, NVMe APPLE SSD AP0128M, root on LVM | L1, L2 ✓ (NVMe ioctl: 350 h, 96 % life, 0 media errors); without root a clear "needs root" message; `selftest -status` ✓, `selftest` refused for NVMe as intended; `test -samples 10` 9.9 GB at 2.1–2.4 GB/s, 0 errors; `bench -no-write` 1364 MB/s, 3,772 IOPS (no cache effect); linuxprobe: partitions, LVM root marked System, `/` and `/tmp` → nvme0n1 ✓. Found and fixed: bench skipped its write tests on the Linux system disk; erase warning said "starts a Mac". Not run: L3/L4 (no SATA/USB disk), L5 writes, L6, L7 |
 | 2026-11-11 | refactor/foundation (pre v0.5.0) | MacBook Pro, macOS 26 | Hardware tests ✓; checks 3, 4, 6 ✓ on WD Elements 12 TB (4,515 h, 0 errors, 9.9 GB read at 101–206 MB/s) |
