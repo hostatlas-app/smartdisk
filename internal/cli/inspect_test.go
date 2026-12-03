@@ -90,7 +90,7 @@ func TestInspectFailures(t *testing.T) {
 	h = inspectable(newHarness(t).root(), "disk1")
 	h.sys.rawErr = os.ErrPermission
 	h.expect(t, h.run("inspect", "disk1", "-no-selftest", "-no-cloud"), 0, []string{
-		"Surface                 ● the disk could not be opened – macOS needs Full Disk Access", "Advice                  ● Recommended"}, nil)
+		"Surface                 ● the disk could not be opened: permission denied – macOS needs Full Disk Access", "Advice                  ● Recommended"}, nil)
 	h = inspectable(newHarness(t).root(), "disk1")
 	h.sys.rawErr = errors.New("busy")
 	h.expect(t, h.run("inspect", "disk1", "-no-selftest", "-no-cloud"), 0, []string{"the disk could not be opened: busy"}, nil)

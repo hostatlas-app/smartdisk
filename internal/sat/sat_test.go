@@ -360,3 +360,28 @@ func TestUnsupported(t *testing.T) {
 		t.Errorf("unnamed bridge: %q", got)
 	}
 }
+
+func TestExecBypassesBulkOnly(t *testing.T) {
+	var cdbs [][]byte
+	dev := &sat.Device{Exec: func(cdb, data []byte, _ time.Duration) error {
+		cdbs = append(cdbs, cdb)
+		if cdb[14] == ata.CmdSMART {
+			return fmt.Errorf("%w (Sense 5/24/00)", sat.ErrCommandFailed)
+		}
+		for i := range data {
+			data[i] = 0xAB
+		}
+		return nil
+	}}
+	b, err := dev.ATAIn(sat.TaskFile{Command: ata.CmdIdentify}, 1, time.Second)
+	if err != nil || len(b) != 512 || b[0] != 0xAB {
+		t.Fatalf("% x %v", b[:4], err)
+	}
+	// The sense comes with the error: no REQUEST SENSE is sent after it.
+	if _, err := dev.SMARTIn(ata.SMARTReadData, 0); !errors.Is(err, sat.ErrCommandFailed) || len(cdbs) != 2 {
+		t.Errorf("%v, %d commands", err, len(cdbs))
+	}
+	if err := dev.Command(nil, nil, time.Second); err == nil || len(cdbs) != 2 {
+		t.Error("invalid CDB reached Exec")
+	}
+}

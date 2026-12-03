@@ -17,8 +17,8 @@ import (
 var ErrNoSmartctl = errors.New("smartctl not found – install it with: smartdisk install")
 
 // SmartctlLocations are checked when smartctl is not on PATH (sudo often
-// resets PATH).
-var SmartctlLocations = []string{"/opt/homebrew/bin/smartctl", "/usr/local/bin/smartctl", "/opt/local/sbin/smartctl"}
+// resets PATH); the last two are where Linux distributions put it.
+var SmartctlLocations = []string{"/opt/homebrew/bin/smartctl", "/usr/local/bin/smartctl", "/opt/local/sbin/smartctl", "/usr/sbin/smartctl", "/usr/local/sbin/smartctl"}
 
 // FindSmartctl returns the path of smartctl or "".
 func FindSmartctl(lookPath func(string) (string, error), exists func(string) bool) string {

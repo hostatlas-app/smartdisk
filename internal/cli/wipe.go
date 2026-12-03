@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"syscall"
 
 	"github.com/hostatlas-app/smartdisk/internal/api"
 	"github.com/hostatlas-app/smartdisk/internal/cloud"
@@ -68,9 +67,7 @@ func (a *App) runWipe(ctx context.Context, d *disk.Disk, full, format bool, step
 	}
 	dev, err := a.Sys.OpenRawWrite(d)
 	if err != nil {
-		if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EPERM) {
-			err = fmt.Errorf("%w – macOS needs Full Disk Access for raw access to this disk", err)
-		}
+		err = a.rawAccessErr(err)
 		_ = a.Sys.Volumes().Mount(d.ID)
 		return nil, "", nil, err
 	}

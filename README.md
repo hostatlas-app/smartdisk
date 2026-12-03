@@ -1,6 +1,6 @@
 # smartdisk
 
-A fast disk health check for the macOS terminal, in the spirit of CrystalDiskInfo:
+A fast disk health check for the macOS and Linux terminal, in the spirit of CrystalDiskInfo:
 health verdict (GOOD / CAUTION / BAD), power-on hours, temperature, SMART attributes,
 a surface read test, PDF reports, SMART for USB hard disks (which macOS normally does not
 allow) – and the HostAtlas SmartDisk Cloud, which stores reports unmodified under a unique ID.
@@ -11,6 +11,8 @@ Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
 - **Native SMART on macOS** – reads NVMe and SATA health data directly through IOKit; no kernel
   extension, no extra tools.
+- **Linux** – the same commands on Linux (amd64 and arm64, one static binary): disks from sysfs,
+  SMART through the kernel's SG_IO and NVMe ioctls – USB disks included, without ejecting them.
 - **SMART over USB** – reads USB hard disks that macOS normally hides, by speaking USB Bulk-Only
   and SCSI ATA PASS-THROUGH itself (read-only commands, the disk is handed back afterwards).
 - **Tamper detection** – compares SMART with the drive's independent ATA Device Statistics and the
@@ -30,13 +32,15 @@ Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 curl -fsSL https://releases.smartdisk.io/install.sh | sh
 ```
 
-The installer downloads the binary for your Mac (Apple Silicon or Intel) from
+The installer downloads the binary for your Mac (Apple Silicon or Intel) or Linux machine
+(x86-64 or ARM64) from
 <https://releases.smartdisk.io>, verifies its SHA-256 checksum and installs it to
 `/usr/local/bin` (using `sudo` if needed, so that `sudo smartdisk …` finds it).
 Options: `SMARTDISK_VERSION=v0.4.0` for a specific version, `SMARTDISK_INSTALL_DIR=…` for
 another directory.
 
-smartdisk currently runs on **macOS only** (it uses diskutil, IOKit and libusb).
+smartdisk runs on **macOS** and **Linux**. On Linux, reading SMART needs root:
+`sudo smartdisk`. See [Linux](#linux) for what differs.
 
 Update to the latest release at any time:
 
@@ -93,8 +97,9 @@ go build -o smartdisk .
 
 ## Requirements
 
-- macOS (Apple Silicon or Intel)
-- To build: Go ≥ 1.22 and the Xcode Command Line Tools (cgo)
+- macOS (Apple Silicon or Intel), or Linux (x86-64 or ARM64, kernel with SG_IO – any current distribution)
+- To build: Go ≥ 1.26; on macOS also the Xcode Command Line Tools (cgo). The Linux build needs no cgo:
+  `CGO_ENABLED=0 GOOS=linux go build .`
 
 `list`, `info`, `test` and `pdf` need **nothing else**: SMART data is read directly through
 Apple's IOKit interfaces, and the binary only links against system frameworks.
@@ -323,6 +328,8 @@ Local dry run: `goreleaser release --snapshot --clean` (needs `SMARTDISK_SIGNING
 |---|---|
 | Internal SSD, NVMe, SATA on Apple's driver | IOKit: `IONVMeSMARTInterface` / `IOATASMARTInterface` (no root needed) |
 | USB hard disk | `sudo smartdisk usb`: own USB/SAT path via libusb (see below) |
+| Linux: SATA and USB disks (`sdX`) | SG_IO ioctl with ATA PASS-THROUGH (16) – the kernel passes it to SAT bridges, so USB disks need no extra step; Realtek USB-to-NVMe adapters through Realtek's pass-through |
+| Linux: NVMe (`nvmeXnY`) | NVMe admin ioctl: Identify Controller and the SMART / Health log |
 | Fallback | `smartctl`, if installed and the native query fails |
 
 The **Data source** line of each report shows which path was used.
@@ -502,6 +509,29 @@ damaged already. More than 1000 such places stop the repair: such a disk needs a
 [rescue copy](#rescuing-a-failing-disk-smartdisk-rescue), not repairs. Copy important data off
 first either way: a disk with unreadable sectors may fail completely.
 
+## Linux
+
+The Linux build is one static binary (no cgo, no libraries). Everything works as on the Mac,
+with these differences:
+
+- **Root.** Reading SMART goes through the kernel's SG_IO and NVMe ioctls, which need root:
+  `sudo smartdisk`. Without root the list still shows the disks.
+- **USB disks** are read like internal ones – the kernel passes ATA PASS-THROUGH to SAT bridges,
+  so nothing is ejected and libusb is not needed. `smartdisk usb` does the same.
+- **Disk names** are the kernel's: `sda`, `nvme0n1`, `mmcblk0`; partitions (`sda1`, `nvme0n1p2`)
+  select their disk.
+- **Raw I/O** (read test, bench, rescue, repair, wipe, capacity) uses `O_DIRECT`, so the page cache
+  does not flatter the speeds. Writing opens the disk exclusively: the kernel refuses while a file
+  system on it is mounted.
+- **Formatting** (`format`, `wipe`, `capacity`) creates one MBR partition with exFAT
+  (`mkfs.exfat`, package exfatprogs) or FAT32 (`mkfs.vfat`, dosfstools); APFS and Mac OS Extended
+  are Mac-only. Unmounted volumes are mounted back where they were.
+- **Self-tests** run on SATA and USB-SATA drives and can be aborted on internal drives too; NVMe
+  self-tests are not supported yet.
+- Disks holding `/`, `/boot`, `/boot/efi` or `/usr` (also through LVM, LUKS or RAID) count as the
+  system disk and are refused for erasing, like a Mac's startup disk.
+- `smartdisk install` names the distribution packages instead of using Homebrew.
+
 ## SMART over USB (`smartdisk usb`, experimental)
 
 macOS only offers SMART through Apple's own interfaces for internal or directly attached
@@ -536,13 +566,14 @@ ASMedia ASM2362) – each needs its own vendor-specific commands.
 
 ## Source layout
 
-`main.go` only wires the real system into `internal/cli`; everything else lives in small,
+`main.go` only wires the real system (`platform_darwin.go` / `platform_linux.go`) into `internal/cli`; everything else lives in small,
 separately tested packages under `internal/`:
 
 | Package | Contents |
 |---|---|
 | `cli` | Commands, dispatch, interactive picker, prompts (platform, cloud and clock injected) |
 | `macos` | `diskutil`/`ioreg` parsing, IOKit SMART (cgo), libusb binding (`dlopen`), smartctl fallback |
+| `linux` | sysfs disks and volumes, mount table, SG_IO and NVMe ioctls, O_DIRECT I/O, mkfs-based formatting |
 | `sat` | SMART over USB: Bulk-Only Transport and ATA PASS-THROUGH (16); `sat/sattest` emulates an adapter |
 | `ata` | IDENTIFY, SMART data/threshold/log decoding, Device Statistics, Seagate FARM |
 | `nvme` | NVMe identify and health log decoding |

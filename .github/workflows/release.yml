@@ -2,8 +2,9 @@
 #
 # smartdisk — release
 #
-# Runs ONLY when a tag v* is pushed. Builds the macOS binaries with GoReleaser
-# (on a macOS runner: smartdisk uses cgo with IOKit), signs checksums.txt, and
+# Runs ONLY when a tag v* is pushed. Builds the macOS and Linux binaries with
+# GoReleaser (on a macOS runner: the macOS build uses cgo with IOKit; the
+# Linux build is a static cross-compile), signs checksums.txt, and
 # publishes binaries + version.json + install.sh to releases.smartdisk.io
 # (Cloudflare R2 bucket smartdisk-releases).
 #
@@ -69,6 +70,9 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           "dist/publish/$tag/smartdisk-darwin-arm64" --version | grep -F "$tag"
           arch -x86_64 "dist/publish/$tag/smartdisk-darwin-amd64" --version | grep -F "$tag"
+          # The Linux binaries cannot run here: check that they are static ELF files.
+          file "dist/publish/$tag/smartdisk-linux-amd64" | grep -F "ELF 64-bit" | grep -F "x86-64" | grep -F "statically linked"
+          file "dist/publish/$tag/smartdisk-linux-arm64" | grep -F "ELF 64-bit" | grep -F "aarch64" | grep -F "statically linked"
 
       - name: Publish to Cloudflare R2
         run: sh scripts/publish-r2.sh dist/publish

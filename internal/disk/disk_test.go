@@ -7,12 +7,13 @@ import "testing"
 func TestNormalizeID(t *testing.T) {
 	for in, want := range map[string]string{
 		"disk4": "disk4", "/dev/disk4": "disk4", "/dev/rdisk4s2": "disk4s2", "rdisk12": "disk12", "disk0s1s3": "disk0s1s3",
+		"sda": "sda", "/dev/sdb1": "sdb1", "nvme0n1": "nvme0n1", "/dev/nvme1n1p3": "nvme1n1p3", "mmcblk0p1": "mmcblk0p1", "vda": "vda", "xvdb2": "xvdb2",
 	} {
 		if got, err := NormalizeID(in); err != nil || got != want {
 			t.Errorf("%q → %q, %v", in, got, err)
 		}
 	}
-	for _, bad := range []string{"", "disk", "sda", "disk4x", "/dev/disk4/../x", "Disk4", "disk-1"} {
+	for _, bad := range []string{"", "disk", "sd", "disk4x", "/dev/disk4/../x", "Disk4", "disk-1", "nvme0", "nvme0n1q2", "sda1b", "loop0", "dm-0"} {
 		if _, err := NormalizeID(bad); err == nil || IsID(bad) {
 			t.Errorf("%q accepted", bad)
 		}
@@ -20,7 +21,8 @@ func TestNormalizeID(t *testing.T) {
 }
 
 func TestWholeDisk(t *testing.T) {
-	for in, want := range map[string]string{"disk4": "disk4", "disk4s2": "disk4", "disk12s1s3": "disk12", "x": "x"} {
+	for in, want := range map[string]string{"disk4": "disk4", "disk4s2": "disk4", "disk12s1s3": "disk12", "x": "x",
+		"sda": "sda", "sdab12": "sdab", "nvme0n1": "nvme0n1", "nvme0n1p2": "nvme0n1", "mmcblk0p1": "mmcblk0", "mmcblk0": "mmcblk0", "vda3": "vda"} {
 		if got := WholeDisk(in); got != want {
 			t.Errorf("WholeDisk(%q) = %q", in, got)
 		}

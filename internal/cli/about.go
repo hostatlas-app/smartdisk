@@ -16,7 +16,7 @@ func (a *App) cmdAbout(ctx context.Context) int {
 	p := a.out()
 	p.Header("smartdisk " + a.Version)
 	p.Row("Version", a.VersionString())
-	p.Row("Description", "Disk health check for macOS – SMART, read test, SMART over USB")
+	p.Row("Description", "Disk health check for "+a.osName()+" – SMART, read test, SMART over USB")
 	p.Row("Copyright", Copyright)
 	exe, _ := a.Executable()
 	p.Row("Executable", exe)

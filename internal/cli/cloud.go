@@ -127,7 +127,7 @@ func (a *App) cmdUpload(ctx context.Context, args []string) int {
 			a.printf("  • %s  serial %s  (%s)\n", title(it.d, it.s), it.s.SerialNumber, term.Bytes(float64(len(it.body))))
 		}
 		a.println(a.paint(term.Dim, "  Contents: drive identity, SMART values and the unmodified SMART data sectors,\n"+
-			"  smartdisk and macOS version. No host name, user name or files."))
+			"  smartdisk and operating system version. No host name, user name or files."))
 		if !a.ask("Upload? [y/N] ", false) {
 			a.println("Nothing uploaded.")
 			return 0

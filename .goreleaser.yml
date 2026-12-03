@@ -2,8 +2,10 @@
 #
 # smartdisk — release build
 #
-# Run by .github/workflows/release.yml on tags v* (on a macOS runner: smartdisk
-# uses cgo with IOKit, so it is built natively for both Mac architectures).
+# Run by .github/workflows/release.yml on tags v* on a macOS runner: the
+# macOS build uses cgo with IOKit and is built natively for both Mac
+# architectures; the Linux build needs no cgo (sysfs, SG_IO and NVMe ioctls
+# through plain system calls) and is cross-compiled as a static binary.
 # Local dry run:
 #   goreleaser release --snapshot --clean
 version: 2
@@ -15,28 +17,39 @@ before:
     - go mod tidy
 
 builds:
-  - id: smartdisk
+  - id: smartdisk-darwin
     main: .
     binary: smartdisk
     env:
       - CGO_ENABLED=1
     flags:
       - -trimpath
-    ldflags:
+    ldflags: &ldflags
       - -s -w
       - -X main.version={{ .Tag }}
       - -X main.commit={{ .ShortCommit }}
       - -X main.date={{ .CommitDate }}
     mod_timestamp: "{{ .CommitTimestamp }}"
-    # macOS only for now: disk discovery and SMART use diskutil, IOKit and libusb.
     goos: [darwin]
+    goarch: [amd64, arm64]
+
+  - id: smartdisk-linux
+    main: .
+    binary: smartdisk
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags: *ldflags
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux]
     goarch: [amd64, arm64]
 
 # Plain binaries (no archives): smartdisk-<os>-<arch>. They are published to
 # releases.smartdisk.io/<tag>/ and /latest/ by scripts/publish-r2.sh.
 archives:
   - id: smartdisk
-    ids: [smartdisk]
+    ids: [smartdisk-darwin, smartdisk-linux]
     formats: [binary]
     name_template: "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}"
 

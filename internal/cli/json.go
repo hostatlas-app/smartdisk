@@ -7,8 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"os"
-	"syscall"
 	"time"
 
 	"github.com/hostatlas-app/smartdisk/internal/api"
@@ -212,7 +210,7 @@ func (a *App) readUSBStream(s *api.Stream, d *disk.Disk) (*smart.Data, error) {
 		return nil, errors.New(why)
 	}
 	if !a.root() {
-		return nil, errors.New("needs administrator rights to briefly detach the macOS driver")
+		return nil, errors.New("needs administrator rights for SMART over USB: " + a.usbRootReason())
 	}
 	step := func(format string, v ...any) { s.Emit(api.Event{Type: "step", Message: fmt.Sprintf(format, v...)}) }
 	var data *smart.Data
@@ -253,9 +251,7 @@ func (a *App) jsonTest(ctx context.Context, args []string) int {
 	}
 	f, err := a.Sys.OpenRaw(d)
 	if err != nil {
-		if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EPERM) {
-			err = fmt.Errorf("%w – macOS needs Full Disk Access for raw access to this disk", err)
-		}
+		err = a.rawAccessErr(err)
 		return a.streamFail(s, err, 1)
 	}
 	defer f.Close()
@@ -360,7 +356,7 @@ func (a *App) jsonSelftest(ctx context.Context, args []string) int {
 	}
 
 	if d.USB == nil {
-		if *abort {
+		if *abort && !a.abortsInternal() {
 			return a.streamFail(s, errors.New("macOS offers no way to abort a self-test on internal drives"), 1)
 		}
 		return run(selftest.Ops{

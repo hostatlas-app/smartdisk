@@ -65,12 +65,12 @@ func (b *bucket) release(version, name string, bin []byte) {
 	sum := sha256.Sum256(bin)
 	b.set("/"+version+"/"+name, bin)
 	b.set("/"+version+"/checksums.txt", []byte(hex.EncodeToString(sum[:])+"  "+name+"\n"+
-		strings.Repeat("0", 64)+"  smartdisk-linux-amd64\n"))
+		strings.Repeat("0", 64)+"  smartdisk-freebsd-amd64\n"))
 }
 
 func hostName() string {
 	arch := runtime.GOARCH
-	return "smartdisk-darwin-" + arch
+	return "smartdisk-" + runtime.GOOS + "-" + arch
 }
 
 // fakeUname puts a `uname` that reports os/machine first on PATH.
@@ -109,8 +109,8 @@ func runInstall(t *testing.T, base string, env ...string) result {
 }
 
 func requireDarwin(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("install.sh installs the macOS binary")
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+		t.Skip("install.sh installs the macOS and Linux binaries")
 	}
 }
 
@@ -130,7 +130,7 @@ func TestInstallLatest(t *testing.T) {
 	if st, _ := os.Stat(filepath.Join(r.dir, "smartdisk")); st.Mode().Perm() != 0o755 {
 		t.Errorf("mode %v", st.Mode())
 	}
-	for _, want := range []string{"Downloading smartdisk (latest, darwin/", "Installed smartdisk to " + r.dir, "is not on your PATH"} {
+	for _, want := range []string{"Downloading smartdisk (latest, " + runtime.GOOS + "/", "Installed smartdisk to " + r.dir, "is not on your PATH"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("output lacks %q:\n%s", want, r.out)
 		}
@@ -161,7 +161,7 @@ func TestInstallRefusesBadDownloads(t *testing.T) {
 		},
 		"binary not listed": func(b *bucket) {
 			b.release("latest", hostName(), []byte("good"))
-			b.set("/latest/checksums.txt", []byte(strings.Repeat("a", 64)+"  smartdisk-linux-amd64\n"))
+			b.set("/latest/checksums.txt", []byte(strings.Repeat("a", 64)+"  smartdisk-freebsd-amd64\n"))
 		},
 		"binary missing": func(b *bucket) {
 			b.release("latest", hostName(), []byte("good"))
@@ -194,7 +194,6 @@ func TestInstallRefusesBadDownloads(t *testing.T) {
 
 func TestInstallPlatforms(t *testing.T) {
 	cases := []struct{ sys, machine, want string }{
-		{"Linux", "x86_64", "supports macOS only"},
 		{"FreeBSD", "amd64", "unsupported OS FreeBSD"},
 		{"Darwin", "riscv64", "unsupported architecture riscv64"},
 	}
@@ -207,13 +206,23 @@ func TestInstallPlatforms(t *testing.T) {
 			}
 		})
 	}
-	// Both spellings of the architectures map to the release names.
-	for machine, arch := range map[string]string{"x86_64": "amd64", "aarch64": "arm64"} {
-		b, base := newBucket(t)
-		b.release("latest", "smartdisk-darwin-"+arch, []byte(arch))
-		r := runInstall(t, base, "PATH="+fakeUname(t, "Darwin", machine)+":"+os.Getenv("PATH"))
-		if r.code != 0 {
-			t.Errorf("%s: exit %d:\n%s", machine, r.code, r.out)
+	// Both systems and both spellings of the architectures map to the
+	// release names.
+	for _, sys := range []string{"Darwin", "Linux"} {
+		for machine, arch := range map[string]string{"x86_64": "amd64", "aarch64": "arm64"} {
+			b, base := newBucket(t)
+			name := "smartdisk-" + strings.ToLower(sys) + "-" + arch
+			b.release("latest", name, []byte(arch))
+			r := runInstall(t, base, "PATH="+fakeUname(t, sys, machine)+":"+os.Getenv("PATH"))
+			if r.code != 0 || !strings.Contains(r.out, "/"+arch+")") {
+				t.Errorf("%s %s: exit %d:\n%s", sys, machine, r.code, r.out)
+			}
+			if got, _ := os.ReadFile(filepath.Join(r.dir, "smartdisk")); string(got) != arch {
+				t.Errorf("%s %s installed %q", sys, machine, got)
+			}
+			if (sys == "Linux") != strings.Contains(r.out, "reading SMART on Linux needs root") {
+				t.Errorf("%s next steps:\n%s", sys, r.out)
+			}
 		}
 	}
 }

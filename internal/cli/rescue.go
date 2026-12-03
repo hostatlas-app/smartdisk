@@ -231,9 +231,7 @@ func (a *App) runRescue(ctx context.Context, j *rescueJob, retries int, step fun
 	}()
 	src, err := a.Sys.OpenRaw(j.disk)
 	if err != nil {
-		if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EPERM) {
-			err = fmt.Errorf("%w – macOS needs Full Disk Access for raw access to this disk", err)
-		}
+		err = a.rawAccessErr(err)
 		return nil, err
 	}
 	defer src.Close()

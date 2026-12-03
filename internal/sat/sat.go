@@ -123,11 +123,15 @@ func FindBOTInterface(cfg []byte) (Interface, error) {
 // MaxTransfer bounds one data phase (65535 log sectors, the READ LOG EXT maximum).
 const MaxTransfer = 0xFFFF * ata.SectorSize
 
-// Device is a SAT device on a claimed Bulk-Only interface.
+// Device is a SAT device on a claimed Bulk-Only interface, or one the
+// operating system passes SCSI commands to (Exec).
 type Device struct {
 	T     Transport
 	Iface Interface
-	tag   uint32
+	// Exec runs a command through the operating system instead of over
+	// USB Bulk-Only (Linux SG_IO). Its errors already carry the sense data.
+	Exec func(cdb, data []byte, timeout time.Duration) error
+	tag  uint32
 }
 
 const (
@@ -151,6 +155,9 @@ func (d *Device) Command(cdb, data []byte, timeout time.Duration) error {
 	}
 	if len(data) > MaxTransfer {
 		return fmt.Errorf("sat: transfer of %d bytes exceeds %d", len(data), MaxTransfer)
+	}
+	if d.Exec != nil {
+		return d.Exec(cdb, data, timeout)
 	}
 	d.tag++
 	cbw := make([]byte, 31)
@@ -236,7 +243,7 @@ func FormatSense(b []byte) string {
 
 // withSense adds the sense data to a rejected command.
 func (d *Device) withSense(err error) error {
-	if errors.Is(err, ErrCommandFailed) {
+	if errors.Is(err, ErrCommandFailed) && d.Exec == nil {
 		if s := d.Sense(); s != "" {
 			return fmt.Errorf("%w (%s)", err, s)
 		}

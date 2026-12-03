@@ -1,7 +1,8 @@
 # Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 #
 # smartdisk — CI: format, lint, race-checked tests with a coverage gate (macOS,
-# cgo), short fuzz runs of the decoders, shellcheck, and the cloud Worker tests.
+# cgo), the same tests and lint on Linux, short fuzz runs of the decoders,
+# shellcheck, and the cloud Worker tests.
 # Hardware tests (SMARTDISK_HW=1) are manual, see TESTING.md.
 
 name: CI
@@ -40,11 +41,36 @@ jobs:
       - name: Tests (race detector, coverage)
         run: go test -race -coverpkg=./internal/... -coverprofile=cover.out ./...
       - name: Coverage gate (internal/, without the cgo layers)
-        run: go run ./tools/covergate -profile cover.out -prefix internal/ -exclude '_darwin\.go$' -min "$COVERAGE_MIN"
+        run: go run ./tools/covergate -profile cover.out -prefix internal/ -exclude '_(darwin|linux)\.go$' -min "$COVERAGE_MIN"
       - name: Build (arm64 and amd64)
         run: |
           go build -o /dev/null .
           CGO_ENABLED=1 GOARCH=amd64 go build -o /dev/null .
+
+  linux:
+    name: CLI (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          # Latest 1.27 patch release (security fixes); go.mod only sets the minimum.
+          go-version: "1.27.x"
+          check-latest: true
+      - run: go vet ./...
+      - name: golangci-lint
+        run: |
+          go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
+          "$(go env GOPATH)/bin/golangci-lint" run ./...
+      - name: Tests (race detector)
+        run: go test -race ./...
+      - name: Build (static, amd64 and arm64)
+        run: |
+          CGO_ENABLED=0 go build -o smartdisk-amd64 .
+          ./smartdisk-amd64 --version
+          ./smartdisk-amd64 list
+          CGO_ENABLED=0 GOARCH=arm64 go build -o /dev/null .
 
   fuzz:
     name: Fuzz ${{ matrix.target }}

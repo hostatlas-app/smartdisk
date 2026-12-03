@@ -76,6 +76,9 @@ func (a *App) cmdInstall(args []string) int {
 		a.errorln(err)
 		return 2
 	}
+	if a.linux() {
+		return a.linuxPackages()
+	}
 
 	brew := a.Sys.Brew()
 	if brew == "" {
@@ -121,5 +124,22 @@ func (a *App) cmdInstall(args []string) int {
 	}
 	a.println()
 	a.println(a.paint(term.Green, "Done.") + " Check the result with: smartdisk --info")
+	return 0
+}
+
+// linuxPackages names the distribution packages smartdisk can use; they
+// come from the system's package manager, not from smartdisk.
+func (a *App) linuxPackages() int {
+	p := a.out()
+	p.Header("Optional components")
+	p.Row("smartmontools", a.paint(term.Dim, "drive database (model-specific attribute formats) and smartctl fallback"))
+	p.Row("exfatprogs", a.paint(term.Dim, "formatting as exFAT (`smartdisk format`, `wipe`)"))
+	p.Row("dosfstools", a.paint(term.Dim, "formatting as FAT32"))
+	a.println()
+	a.println("SMART over USB needs nothing extra on Linux. Install the packages with your package manager:")
+	a.println("  sudo apt install smartmontools exfatprogs dosfstools      # Debian, Ubuntu")
+	a.println("  sudo dnf install smartmontools exfatprogs dosfstools      # Fedora, RHEL")
+	a.println("  sudo pacman -S smartmontools exfatprogs dosfstools        # Arch")
+	a.println("`smartdisk about` shows what is installed.")
 	return 0
 }

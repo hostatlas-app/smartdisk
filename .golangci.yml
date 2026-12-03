@@ -31,6 +31,10 @@ linters:
       - path: ^tools/
         linters: [gosec]
         text: "G301|G302|G306|G703"
+      # ioctls take pointers, and O_DIRECT needs buffers aligned in memory.
+      - path: ^internal/linux/
+        linters: [gosec]
+        text: G103
       # cgo expands C calls into code with repeated sub-expressions.
       - path: _darwin\.go
         linters: [gocritic]

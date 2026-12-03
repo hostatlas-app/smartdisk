@@ -1,7 +1,7 @@
 #!/bin/sh
 # Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 #
-# smartdisk installer for macOS:
+# smartdisk installer for macOS and Linux:
 #
 #   curl -fsSL https://releases.smartdisk.io/install.sh | sh
 #
@@ -30,8 +30,8 @@ LOGO='
 detect_platform() {
 	case "$(uname -s)" in
 		Darwin) os=darwin ;;
-		Linux) fail "smartdisk currently supports macOS only (it uses macOS disk and IOKit interfaces)" ;;
-		*) fail "unsupported OS $(uname -s) — smartdisk currently supports macOS only" ;;
+		Linux) os=linux ;;
+		*) fail "unsupported OS $(uname -s) — smartdisk supports macOS and Linux" ;;
 	esac
 	case "$(uname -m)" in
 		x86_64 | amd64) arch=amd64 ;;
@@ -82,7 +82,7 @@ install_binary() { # src
 		# shellcheck disable=SC2024
 		sudo mv "$1" "$dir/smartdisk" </dev/tty
 		# shellcheck disable=SC2024
-		sudo chown root:wheel "$dir/smartdisk" </dev/tty 2>/dev/null || true
+		sudo chown root:0 "$dir/smartdisk" </dev/tty 2>/dev/null || true
 	else
 		dir="$HOME/.local/bin"
 		mkdir -p "$dir"
@@ -119,7 +119,12 @@ main() {
 	say ""
 	say "Next steps:"
 	say "  smartdisk               # choose a disk and show its health report"
-	say "  smartdisk install       # optional helpers (libusb for USB disks, smartmontools)"
+	if [ "$os" = linux ]; then
+		say "  sudo smartdisk          # reading SMART on Linux needs root"
+		say "  smartdisk install       # optional packages (smartmontools, exfatprogs, dosfstools)"
+	else
+		say "  smartdisk install       # optional helpers (libusb for USB disks, smartmontools)"
+	fi
 	say "  smartdisk --help        # list commands"
 }
 

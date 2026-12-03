@@ -74,7 +74,7 @@ func (a *App) cmdSelftest(ctx context.Context, args []string) int {
 	}
 
 	if d.USB == nil {
-		if fl.abort {
+		if fl.abort && !a.abortsInternal() {
 			a.errorln("macOS offers no way to abort a self-test on internal drives.")
 			return 1
 		}
@@ -161,7 +161,7 @@ func (a *App) runSelfTest(ctx context.Context, d *disk.Disk, ops selftest.Ops, e
 	var running *selftest.RunningError
 	switch {
 	case errors.Is(err, selftest.ErrNVMe):
-		a.errorln("macOS does not let programs start self-tests on NVMe SSDs – smartdisk can only run them on SATA drives\n(internal or over USB).")
+		a.errorln(a.nvmeSelfTestNote() + " – smartdisk can only run them on SATA drives\n(internal or over USB).")
 		return 1, nil
 	case errors.As(err, &running):
 		a.printf("A self-test is already running (%d %% remaining). Use -status to check it", running.Remaining)
@@ -203,7 +203,7 @@ func (a *App) runSelfTest(ctx context.Context, d *disk.Disk, ops selftest.Ops, e
 	w := selftest.Waiter{Ops: ops, Poll: SelfTestPoll, Now: a.Now, Progress: func(done int, el time.Duration) {
 		pr.show(true, "  Self-test running: %3d %% done · %s elapsed", done, term.Duration(el))
 	}}
-	if d.USB == nil {
+	if d.USB == nil && !a.abortsInternal() {
 		// macOS cannot abort a test on internal drives: on Ctrl-C just stop
 		// waiting; the drive finishes the test on its own.
 		w.Ops.Start = func(byte) error { return errKeepsRunning }
