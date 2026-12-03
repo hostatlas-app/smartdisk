@@ -33,8 +33,11 @@ func (a *App) visibleVolumes(ctx context.Context, d *disk.Disk) []disk.Volume {
 }
 
 // importance says why a disk needs a second confirmation, or "".
-func importance(vols []disk.Volume) string {
+func (a *App) importance(vols []disk.Volume) string {
 	for _, v := range vols {
+		if v.System() && a.linux() {
+			return fmt.Sprintf("holds the Linux system (“%s”)", v.Name)
+		}
 		if v.System() {
 			return fmt.Sprintf("starts a Mac (macOS on “%s”)", v.Name)
 		}
@@ -100,7 +103,7 @@ func (a *App) checkErasable(ctx context.Context, d *disk.Disk, confirm string, i
 	if confirm != d.ID {
 		return fmt.Errorf("%s %s – confirm it with -confirm %s", what, d.ID, d.ID)
 	}
-	if why := importance(a.visibleVolumes(ctx, d)); why != "" && !important {
+	if why := a.importance(a.visibleVolumes(ctx, d)); why != "" && !important {
 		return fmt.Errorf("%s %s – add -important to erase it anyway", d.ID, why)
 	}
 	return nil
@@ -127,7 +130,7 @@ func (a *App) askErase(ctx context.Context, d *disk.Disk) (confirm string, impor
 		a.println("Nothing was changed.")
 		return "", false, false
 	}
-	why := importance(vols)
+	why := a.importance(vols)
 	if why == "" {
 		a.println()
 		return line, false, true

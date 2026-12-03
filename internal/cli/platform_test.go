@@ -4,8 +4,10 @@ package cli_test
 
 import (
 	"os"
+	"strings"
 	"testing"
 
+	"github.com/hostatlas-app/smartdisk/internal/disk"
 	"github.com/hostatlas-app/smartdisk/internal/smart"
 )
 
@@ -55,4 +57,18 @@ func TestLinuxInstall(t *testing.T) {
 	if len(h.runs) != 0 {
 		t.Errorf("ran %v", h.runs)
 	}
+}
+
+func TestLinuxSystemDisk(t *testing.T) {
+	// "/" is writable on Linux: the benchmark writes its test file there.
+	h := benchable(newHarness(t).root().onLinux(), 256*MiB)
+	h.sys.volumes["disk0"] = []disk.Volume{{Name: "/", MountPoint: "/", Roles: []string{"System"}}}
+	h.run("bench", "disk0", "-seconds", "1")
+	if !strings.Contains(h.out(), "test file on “/”") {
+		t.Errorf("no write tests on the system disk:\n%s", h.out())
+	}
+	// Erasing it needs -important, with Linux wording.
+	h = bootDisk(stickHarness(t, 8*MiB)).onLinux()
+	h.expect(t, h.run("format", "disk12", "-confirm", "disk12"), 1, nil,
+		[]string{"disk12 holds the Linux system (“Work”) – add -important to erase it anyway"})
 }

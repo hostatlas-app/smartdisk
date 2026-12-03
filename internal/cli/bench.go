@@ -36,7 +36,8 @@ type benchPlace struct {
 }
 
 // benchPlace picks the mounted volume of the disk with the most free space;
-// the test file takes a quarter of it, at most 1 GiB.
+// the test file takes a quarter of it, at most 1 GiB. macOS' system volume
+// is sealed and read-only; on Linux "/" is where the free space is.
 func (a *App) benchPlace(ctx context.Context, d *disk.Disk, noWrite bool) benchPlace {
 	if noWrite {
 		return benchPlace{skip: "not run (-no-write)"}
@@ -44,7 +45,7 @@ func (a *App) benchPlace(ctx context.Context, d *disk.Disk, noWrite bool) benchP
 	var best benchPlace
 	var free int64 = -1
 	for _, v := range a.visibleVolumes(ctx, d) {
-		if v.MountPoint == "" || v.System() {
+		if v.MountPoint == "" || (v.System() && !a.linux()) {
 			continue
 		}
 		loc, err := a.Sys.Location(ctx, v.MountPoint)
