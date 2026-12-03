@@ -2,7 +2,7 @@
 #
 # smartdisk — CI: format, lint, race-checked tests with a coverage gate (macOS,
 # cgo), the same tests and lint on Linux, short fuzz runs of the decoders,
-# shellcheck, and the cloud Worker tests.
+# shellcheck, and the Worker tests (cloud, downloads).
 # Hardware tests (SMARTDISK_HW=1) are manual, see TESTING.md.
 
 name: CI
@@ -118,6 +118,24 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: cloud/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  downloads:
+    name: Download counter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: downloads
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: downloads/package-lock.json
       - run: npm ci
       - run: npm run check
       - run: npm test

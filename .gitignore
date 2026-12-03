@@ -14,3 +14,6 @@ cloud/node_modules/
 cloud/.wrangler/
 cloud/.dev.vars
 cloud/worker-configuration.d.ts
+downloads/node_modules/
+downloads/.wrangler/
+downloads/worker-configuration.d.ts

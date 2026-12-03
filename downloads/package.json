@@ -1,0 +1,24 @@
+{
+  "name": "smartdisk-downloads",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types",
+    "check": "wrangler types && tsc --noEmit && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.7.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12",
+    "wrangler": "4.160.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261110.1": true,
+    "fsevents@2.3.3": false
+  },
+  "description": "HostAtlas SmartDisk download counter in front of releases.smartdisk.io and download.smartdisk.io (Cloudflare Worker, D1)"
+}
