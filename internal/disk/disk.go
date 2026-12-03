@@ -31,10 +31,17 @@ type USB struct {
 	Speed                   int // IOKit "Device Speed" code
 }
 
-var idRe = regexp.MustCompile(`^disk\d+(s\d+)*$`)
+// idRe matches macOS identifiers (disk4, disk4s2) and Linux block device
+// names: SCSI/SATA/USB (sda, sda1), NVMe (nvme0n1, nvme0n1p2), SD/eMMC
+// (mmcblk0, mmcblk0p1) and virtual disks (vda, xvda, hda).
+var idRe = regexp.MustCompile(`^(disk\d+(s\d+)*|(sd|vd|xvd|hd)[a-z]+\d*|nvme\d+n\d+(p\d+)?|mmcblk\d+(p\d+)?)$`)
 
-// NormalizeID accepts "disk4", "/dev/disk4", "/dev/rdisk4s1" … and returns
-// the identifier without /dev/ and without the raw-device "r".
+// linuxPart is the partition suffix of a Linux name: sda1 → 1, nvme0n1p2 → p2.
+var linuxPart = regexp.MustCompile(`^((?:sd|vd|xvd|hd)[a-z]+)\d+$|^((?:nvme\d+n\d+)|(?:mmcblk\d+))p\d+$`)
+
+// NormalizeID accepts "disk4", "/dev/disk4", "/dev/rdisk4s1", "sda",
+// "/dev/nvme0n1" … and returns the identifier without /dev/ and without
+// the raw-device "r".
 func NormalizeID(s string) (string, error) {
 	s = strings.TrimPrefix(s, "/dev/")
 	if strings.HasPrefix(s, "rdisk") {
@@ -52,8 +59,12 @@ func IsID(s string) bool {
 	return err == nil
 }
 
-// WholeDisk returns the whole-disk part of an identifier ("disk4s2" → "disk4").
+// WholeDisk returns the whole-disk part of an identifier ("disk4s2" →
+// "disk4", "sda1" → "sda", "nvme0n1p2" → "nvme0n1").
 func WholeDisk(id string) string {
+	if m := linuxPart.FindStringSubmatch(id); m != nil {
+		return m[1] + m[2]
+	}
 	rest, ok := strings.CutPrefix(id, "disk")
 	if !ok {
 		return id

@@ -125,7 +125,7 @@ func TestGetRefuses(t *testing.T) {
 		want  string
 	}{
 		{"virtual container", "disk3", nil, "virtual disk"},
-		{"invalid id", "sda", nil, "not a valid disk identifier"},
+		{"invalid id", "sd", nil, "not a valid disk identifier"},
 		{"unknown disk", "disk99", nil, "not found"},
 		{"parent loop", "disk7", map[string]string{
 			"diskutil info -plist disk7": infoPlist(map[string]string{"DeviceIdentifier": "disk7", "ParentWholeDisk": "disk8"}),

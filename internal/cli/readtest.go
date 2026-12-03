@@ -79,7 +79,7 @@ func (a *App) cmdTest(ctx context.Context, args []string) int {
 	f, err := a.Sys.OpenRaw(d)
 	if err != nil {
 		a.errorln("Error opening the device:", err)
-		if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EPERM) {
+		if !a.linux() && (errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EPERM)) {
 			a.errorln("macOS protects raw access to this disk even for root. Give your terminal app\n" +
 				"Full Disk Access (System Settings → Privacy & Security → Full Disk Access) and try again.")
 		}

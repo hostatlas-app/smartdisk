@@ -6,11 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/hostatlas-app/smartdisk/internal/api"
 	"github.com/hostatlas-app/smartdisk/internal/disk"
@@ -90,9 +88,7 @@ func (a *App) runRepair(ctx context.Context, j *repairJob, step func(string), pr
 	}()
 	dev, err := a.Sys.OpenRawWrite(j.disk)
 	if err != nil {
-		if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EPERM) {
-			err = fmt.Errorf("%w – macOS needs Full Disk Access for raw access to this disk", err)
-		}
+		err = a.rawAccessErr(err)
 		return nil, err
 	}
 	defer dev.Close()

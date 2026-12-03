@@ -6,9 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
-	"syscall"
 
 	"github.com/hostatlas-app/smartdisk/internal/api"
 	"github.com/hostatlas-app/smartdisk/internal/capacity"
@@ -30,9 +28,7 @@ func (a *App) runCapacity(ctx context.Context, d *disk.Disk, format bool, step f
 	}
 	dev, err := a.Sys.OpenRawWrite(d)
 	if err != nil {
-		if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EPERM) {
-			err = fmt.Errorf("%w – macOS needs Full Disk Access for raw access to this disk", err)
-		}
+		err = a.rawAccessErr(err)
 		_ = a.Sys.Volumes().Mount(d.ID)
 		return nil, false, nil, err
 	}

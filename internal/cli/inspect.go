@@ -7,9 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"os"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/hostatlas-app/smartdisk/internal/api"
@@ -118,10 +116,7 @@ func (a *App) runInspect(ctx context.Context, d *disk.Disk, opt inspectOptions, 
 func (a *App) inspectSurface(ctx context.Context, d *disk.Disk, progress func(readtest.Event)) (*readtest.Result, string) {
 	f, err := a.Sys.OpenRaw(d)
 	if err != nil {
-		if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EPERM) {
-			return nil, "the disk could not be opened – macOS needs Full Disk Access for raw access to it"
-		}
-		return nil, "the disk could not be opened: " + err.Error()
+		return nil, "the disk could not be opened: " + a.rawAccessErr(err).Error()
 	}
 	defer f.Close()
 	cfg := readtest.Defaults
@@ -197,7 +192,7 @@ func (a *App) inspectSelfTest(ctx context.Context, d *disk.Disk, ops selftest.Op
 	var running *selftest.RunningError
 	switch {
 	case errors.Is(err, selftest.ErrNVMe):
-		return inspect.SelfTest{Skipped: "macOS does not let programs start self-tests on NVMe SSDs"}, nil
+		return inspect.SelfTest{Skipped: a.nvmeSelfTestNote()}, nil
 	case errors.As(err, &running):
 		return inspect.SelfTest{Skipped: "another self-test is already running on the drive"}, nil
 	case err != nil:

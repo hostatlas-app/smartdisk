@@ -18,11 +18,14 @@ import (
 )
 
 // DefaultPaths are the usual install locations of drivedb.h (Homebrew on Apple
-// Silicon and Intel, MacPorts).
+// Silicon and Intel, MacPorts; on Linux the copy update-smart-drivedb keeps
+// current, then the distribution's package).
 var DefaultPaths = []string{
 	"/opt/homebrew/share/smartmontools/drivedb.h",
 	"/usr/local/share/smartmontools/drivedb.h",
 	"/opt/local/share/smartmontools/drivedb.h",
+	"/var/lib/smartmontools/drivedb/drivedb.h",
+	"/usr/share/smartmontools/drivedb.h",
 }
 
 // AttrDef is how one attribute is named and its raw value interpreted.

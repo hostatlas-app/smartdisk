@@ -201,7 +201,8 @@ func (a *App) VersionString() string {
 }
 
 func (a *App) usage() {
-	a.errorf(`smartdisk %s – disk health check for macOS
+	disks, smart := a.diskHelp()
+	a.errorf(`smartdisk %s – disk health check for %s
 %s
 
 Usage:
@@ -253,13 +254,12 @@ Usage:
   smartdisk --info            version, system and component information
   smartdisk --help            this help
 
-<disk> can be disk4, /dev/disk4 or a partition such as disk4s2.
+%s
 Without <disk>, an interactive list lets you choose.
 
-SMART data is read directly through macOS (IOKit) – no extra tools needed.
-Optional: libusb for USB disks, smartmontools for the drive database.
+%s
 Cloud endpoint: SMARTDISK_CLOUD_URL (default: the HostAtlas SmartDisk Cloud).
-`, a.Version, Copyright)
+`, a.Version, a.osName(), Copyright, disks, smart)
 }
 
 // Main runs a command and then the daily update hint.

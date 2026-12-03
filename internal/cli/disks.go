@@ -228,7 +228,7 @@ func (a *App) readUSB(d *disk.Disk) (*smart.Data, error) {
 		return nil, errors.New(why)
 	}
 	if !a.root() {
-		return nil, errors.New("needs root privileges (sudo) to briefly detach the macOS driver")
+		return nil, errors.New("needs root privileges (sudo) for SMART over USB: " + a.usbRootReason())
 	}
 	var s *smart.Data
 	err := a.usbSession(d, a.logf, func(dev *sat.Device) error {
@@ -304,7 +304,7 @@ func (a *App) cmdUSB(ctx context.Context, args []string) int {
 		a.errorln("Usage: sudo smartdisk usb [<disk>]")
 		return 2
 	}
-	if a.needRoot("SMART over USB needs root privileges because the macOS driver is briefly detached", "usb "+strings.Join(args, " ")) {
+	if a.needRoot("SMART over USB needs root privileges because "+a.usbRootReason(), "usb "+strings.Join(args, " ")) {
 		return 1
 	}
 	if len(args) == 0 && !a.Interactive {

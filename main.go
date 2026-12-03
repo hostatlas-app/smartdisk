@@ -1,11 +1,14 @@
 // Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 
-// smartdisk – quick disk health check for macOS (CrystalDiskInfo-style).
+// smartdisk – quick disk health check for macOS and Linux
+// (CrystalDiskInfo-style).
 //
-// SMART data is read natively through IOKit (smartctl is an optional
-// fallback); disk discovery and USB details come from diskutil and ioreg;
-// USB disks are read with SAT pass-through via libusb (loaded at runtime).
-// This file only wires the real system into internal/cli.
+// On macOS SMART data is read natively through IOKit, disk discovery and
+// USB details come from diskutil and ioreg, and USB disks are read with SAT
+// pass-through via libusb (loaded at runtime). On Linux disks come from
+// sysfs and SMART data – USB disks included – through the kernel's SG_IO
+// and NVMe ioctls. smartctl is an optional fallback on both. This file only
+// wires the real system (platform_<os>.go) into internal/cli.
 package main
 
 import (
@@ -20,7 +23,6 @@ import (
 	"github.com/hostatlas-app/smartdisk/internal/cli"
 	"github.com/hostatlas-app/smartdisk/internal/cloud"
 	"github.com/hostatlas-app/smartdisk/internal/drivedb"
-	"github.com/hostatlas-app/smartdisk/internal/macos"
 	"github.com/hostatlas-app/smartdisk/internal/term"
 	"github.com/hostatlas-app/smartdisk/internal/update"
 )
@@ -52,7 +54,7 @@ func newApp() *cli.App {
 		Getenv:          os.Getenv,
 		Executable:      os.Executable,
 		Now:             time.Now,
-		Sys:             macos.NewSystem(db),
+		Sys:             newSystem(db),
 		DB:              db,
 		Cloud:           cloud.New(os.Getenv("SMARTDISK_CLOUD_URL"), ua),
 		Update:          update.New(os.Getenv("SMARTDISK_BASE_URL"), ua, runtime.GOOS+"/"+runtime.GOARCH),

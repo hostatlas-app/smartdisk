@@ -5,8 +5,8 @@
 | Check | Command |
 |---|---|
 | Format, vet, lint | `gofmt -l .` · `go vet ./...` · `golangci-lint run ./...` (config in `.golangci.yml`) |
-| Unit and integration tests, race detector | `go test -race ./...` |
-| Coverage gate | `go test -coverpkg=./internal/... -coverprofile=cover.out ./...` then `go run ./tools/covergate -profile cover.out -prefix internal/ -exclude '_darwin\.go$' -min 97` |
+| Unit and integration tests, race detector | `go test -race ./...` – on macOS and on Linux (job "CLI (Linux)") |
+| Coverage gate | `go test -coverpkg=./internal/... -coverprofile=cover.out ./...` then `go run ./tools/covergate -profile cover.out -prefix internal/ -exclude '_(darwin|linux)\.go$' -min 97` |
 | Fuzzing (decoders of untrusted bytes) | `go test -run='^$' -fuzz='^FuzzDecode$' -fuzztime=45s ./internal/ata` – also `nvme`, `drivedb` (`FuzzParse`, `FuzzRawValue`), `plist`, `pdf`, `sat` |
 | Installer | `go test ./scripts/` (runs `install.sh` against a local release server) · `shellcheck scripts/*.sh` |
 | Cloud Worker | `cd cloud && npm ci && npm run check && npm test` (local D1/R2, no account) |
@@ -26,8 +26,13 @@ How the code is tested without hardware:
 - **Shared vectors.** `internal/driveid/testdata/vectors.json` is checked by the Go client and by
   the Worker, so both compute the same drive IDs.
 
-Not covered automatically: the thin cgo layers (`internal/macos/*_darwin.go`: IOKit, libusb) and
-everything that needs root or a real disk. That is what the checklist below is for.
+- **Fake sysfs.** `internal/linux` builds a temporary `/sys` with the kernel's symlink layout (SATA
+  disk with LVM, NVMe, USB disk, SD card, card reader, virtual and loop devices), a mount table and
+  `/dev/disk/by-label`; the Linux SMART path runs against the emulated adapter from `sattest`.
+
+Not covered automatically: the thin system-call layers (`internal/macos/*_darwin.go`: IOKit, libusb;
+`internal/linux/*_linux.go`: SG_IO, NVMe ioctl, O_DIRECT) and everything that needs root or a real
+disk. That is what the checklist below is for.
 
 ## Hardware checklist (before every release)
 
@@ -65,6 +70,23 @@ Answer **n** to upload questions unless the cloud is being tested.
 | 14 | `sudo ./smartdisk usb <uas-disk>` – the disk **not** on the hub of the disk smartdisk runs from | "Switching the adapter from UAS to Bulk-Only"; report; the disk comes back |
 | 15 | `sudo ./smartdisk inspect <usb-sata-disk>` | Surface, then one USB session for SMART and the short self-test (≈ 2 min), the disk comes back; cloud history; advice |
 | 16 | `sudo ./smartdisk bench <disk>` on an internal SSD and a USB disk | Four results; the test file appears on the volume while it runs and is gone afterwards; on USB 2.0 the connection note |
+
+### Linux
+
+Build with `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o smartdisk .` (or `arm64`). A
+container shows the disks of its VM (`docker run --rm --privileged -v $PWD/smartdisk:/usr/local/bin/smartdisk:ro debian smartdisk list`),
+but no SMART; the checks below need a real Linux machine.
+
+| # | Command | Expected |
+|---|---|---|
+| L1 | `smartdisk list` (no root) | All disks with model, size, type and connection; no loop, RAM or partition devices |
+| L2 | `sudo smartdisk info <sata-or-nvme>` | Report with data source "Linux SG_IO" (SATA) or "Linux NVMe ioctl" (NVMe) |
+| L3 | `sudo smartdisk info <usb-sata-disk>` | Report over USB, data source "Linux SG_IO"; the disk stays mounted |
+| L4 | `sudo smartdisk selftest <usb-sata-disk>`, Ctrl-C | Short test starts; Ctrl-C aborts it |
+| L5 | `sudo smartdisk bench <disk>` | Four results; reads are not cache-fast (O_DIRECT); the test file is gone afterwards |
+| L6 | `sudo smartdisk format <stick> -fs exfat -name Test -confirm <stick>` | One exFAT partition named Test (needs exfatprogs) |
+| L7 | `sudo smartdisk wipe <root-disk>` | Refused: holds the running system |
+| L8 | `smartdisk about` | Kernel SMART access, smartctl, drive database, mkfs tools detected |
 
 Not available on the reference machine (synthetic tests only): Seagate FARM, SATA drives on
 Apple's AHCI driver (IOKit device statistics), UAS-only adapters.

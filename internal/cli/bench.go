@@ -8,9 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"math/rand/v2"
-	"os"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/hostatlas-app/smartdisk/internal/api"
@@ -69,9 +67,7 @@ func (a *App) benchPlace(ctx context.Context, d *disk.Disk, noWrite bool) benchP
 func (a *App) runBench(ctx context.Context, d *disk.Disk, seconds int, place benchPlace, progress func(bench.Event)) (*bench.Result, benchPlace, error) {
 	dev, err := a.Sys.OpenRaw(d)
 	if err != nil {
-		if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EPERM) {
-			err = fmt.Errorf("%w – macOS needs Full Disk Access for raw access to this disk", err)
-		}
+		err = a.rawAccessErr(err)
 		return nil, place, err
 	}
 	defer dev.Close()
