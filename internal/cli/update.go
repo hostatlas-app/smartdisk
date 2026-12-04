@@ -39,6 +39,13 @@ func (a *App) appBundle() string {
 	return app
 }
 
+// homebrew reports whether this binary was installed by Homebrew (it lives
+// in the Cellar); Homebrew must do its updates, or it loses track of them.
+func (a *App) homebrew() bool {
+	exe, err := a.currentExecutable()
+	return err == nil && strings.Contains(filepath.ToSlash(exe), "/Cellar/smartdisk/")
+}
+
 // statePath is the update-check cache; never written as root, so no
 // root-owned files end up in the user's cache.
 func (a *App) statePath() string {
@@ -62,6 +69,7 @@ func (a *App) cmdUpdate(ctx context.Context, args []string) int {
 		a.println("Open SmartDisk and choose SmartDisk → Check for Updates…")
 		return 0
 	}
+	brew := a.homebrew()
 	m, err := a.Update.Latest(ctx)
 	if err != nil {
 		a.errorln("Error: cannot read the latest release:", err)
@@ -80,6 +88,13 @@ func (a *App) cmdUpdate(ctx context.Context, args []string) int {
 		return 0
 	case !newer && !*force:
 		a.println("\n" + a.paint(term.Green, "smartdisk is up to date."))
+		return 0
+	case brew:
+		msg := "smartdisk was installed with Homebrew – update it with `brew upgrade smartdisk`."
+		if newer {
+			msg = "A newer version is available – smartdisk was installed with Homebrew: run `brew upgrade smartdisk`."
+		}
+		a.println("\n" + a.paint(term.Yellow, msg))
 		return 0
 	case *check:
 		a.println("\n" + a.paint(term.Yellow, "A newer version is available – run `smartdisk update`."))
@@ -121,6 +136,10 @@ func (a *App) updateHint(ctx context.Context) {
 		return
 	}
 	if latest := a.Update.Hint(ctx, a.Version, a.statePath(), a.Now(), 24*time.Hour); latest != "" {
-		a.errorln(a.paint(term.Yellow, fmt.Sprintf("smartdisk %s is available (you have %s) – run `smartdisk update`", latest, a.Version)))
+		how := "smartdisk update"
+		if a.homebrew() {
+			how = "brew upgrade smartdisk"
+		}
+		a.errorln(a.paint(term.Yellow, fmt.Sprintf("smartdisk %s is available (you have %s) – run `%s`", latest, a.Version, how)))
 	}
 }

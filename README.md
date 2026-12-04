@@ -67,7 +67,8 @@ checks at most once a day whether a newer version exists and prints a one-line h
 The smartdisk inside **SmartDisk for Mac** (`SmartDisk.app/Contents/Helpers`, linked to
 `/usr/local/bin/smartdisk` by the app's "Install Command Line Tool…") is updated together with the
 app: there `smartdisk update` points to SmartDisk → Check for Updates… and replaces nothing, and
-the daily hint stays off.
+the daily hint stays off. A smartdisk installed with Homebrew is updated with
+`brew upgrade smartdisk`; `smartdisk update` says so and leaves Homebrew's copy alone.
 
 ## Quick start
 

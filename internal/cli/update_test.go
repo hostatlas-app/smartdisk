@@ -229,3 +229,46 @@ func TestUpdateNotAnAppBundle(t *testing.T) {
 	h.app.Executable = func() (string, error) { return exe, nil }
 	h.expect(t, h.run("update", "-check"), 0, []string{"A newer version is available"}, nil)
 }
+
+func TestUpdateHomebrew(t *testing.T) {
+	root := t.TempDir()
+	exe := filepath.Join(root, "Cellar", "smartdisk", "0.6.1", "bin", "smartdisk")
+	_ = os.MkdirAll(filepath.Dir(exe), 0o755)
+	_ = os.WriteFile(exe, []byte("brew copy"), 0o755)
+	link := filepath.Join(root, "bin", "smartdisk")
+	_ = os.MkdirAll(filepath.Dir(link), 0o755)
+	if err := os.Symlink(exe, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"update"}, {"update", "-check"}} {
+		h := newHarness(t)
+		release(t, h)
+		h.app.Executable = func() (string, error) { return link, nil }
+		h.expect(t, h.run(args...), 0, []string{"Latest                  v9.9.9", "run `brew upgrade smartdisk`"}, nil)
+		if got, _ := os.ReadFile(exe); string(got) != "brew copy" {
+			t.Errorf("%v replaced Homebrew's binary", args)
+		}
+	}
+	// Up to date: only the note how to update.
+	h := newHarness(t)
+	release(t, h)
+	h.app.Version = "v9.9.9"
+	h.app.Executable = func() (string, error) { return link, nil }
+	h.expect(t, h.run("update"), 0, []string{"smartdisk is up to date."}, nil)
+
+	// -force still does not replace it.
+	h = newHarness(t)
+	release(t, h)
+	h.app.Executable = func() (string, error) { return link, nil }
+	h.expect(t, h.run("update", "-force"), 0, []string{"brew upgrade smartdisk"}, nil)
+	if got, _ := os.ReadFile(exe); string(got) != "brew copy" {
+		t.Error("-force replaced Homebrew's binary")
+	}
+
+	// The daily hint names brew.
+	h = newHarness(t)
+	release(t, h)
+	h.app.StderrTTY = true
+	h.app.Executable = func() (string, error) { return link, nil }
+	h.expect(t, h.run("list"), 0, nil, []string{"smartdisk v9.9.9 is available (you have v0.5.0) – run `brew upgrade smartdisk`"})
+}
