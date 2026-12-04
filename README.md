@@ -34,10 +34,13 @@ curl -fsSL https://releases.smartdisk.io/install.sh | sh
 
 The installer downloads the binary for your Mac (Apple Silicon or Intel) or Linux machine
 (x86-64 or ARM64) from
-<https://releases.smartdisk.io>, verifies its SHA-256 checksum and installs it to
+<https://releases.smartdisk.io>, checks the release's **Ed25519 signature** on `checksums.txt`
+(the same key `smartdisk update` uses) and the binary's SHA-256, and installs it to
 `/usr/local/bin` (using `sudo` if needed, so that `sudo smartdisk …` finds it).
+The signature check needs OpenSSL 3 (standard on current Linux; on macOS `brew install openssl` –
+the built-in LibreSSL cannot check Ed25519, the installer then warns and checks only the SHA-256).
 Options: `SMARTDISK_VERSION=v0.4.0` for a specific version, `SMARTDISK_INSTALL_DIR=…` for
-another directory.
+another directory, `SMARTDISK_REQUIRE_SIGNATURE=1` to refuse installing without the signature check.
 
 smartdisk runs on **macOS** and **Linux**. On Linux, reading SMART needs root:
 `sudo smartdisk`. See [Linux](#linux) for what differs.
