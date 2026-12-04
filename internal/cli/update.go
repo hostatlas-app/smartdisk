@@ -21,6 +21,24 @@ func (a *App) currentExecutable() (string, error) {
 	return filepath.EvalSymlinks(exe)
 }
 
+// appBundle is the SmartDisk.app this binary belongs to, "" if none. The
+// app carries the engine in Contents/Helpers and updates it together with
+// itself (Sparkle); /usr/local/bin/smartdisk may be a link to that copy
+// ("Install Command Line Tool" in the app).
+func (a *App) appBundle() string {
+	exe, err := a.currentExecutable()
+	if err != nil {
+		return ""
+	}
+	helpers := filepath.Dir(exe)
+	contents := filepath.Dir(helpers)
+	app := filepath.Dir(contents)
+	if filepath.Base(helpers) != "Helpers" || filepath.Base(contents) != "Contents" || !strings.HasSuffix(app, ".app") {
+		return ""
+	}
+	return app
+}
+
 // statePath is the update-check cache; never written as root, so no
 // root-owned files end up in the user's cache.
 func (a *App) statePath() string {
@@ -36,6 +54,13 @@ func (a *App) cmdUpdate(ctx context.Context, args []string) int {
 	force := fs.Bool("force", false, "reinstall even if this version is current (also for development builds)")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	// Replacing the app's copy would break its signature, and the app would
+	// put its own version back with the next update.
+	if app := a.appBundle(); app != "" {
+		a.printf("This smartdisk is part of %s and is updated together with the app.\n", app)
+		a.println("Open SmartDisk and choose SmartDisk → Check for Updates…")
+		return 0
 	}
 	m, err := a.Update.Latest(ctx)
 	if err != nil {
@@ -92,7 +117,7 @@ func (a *App) cmdUpdate(ctx context.Context, args []string) int {
 // runs for development builds, under sudo, outside a terminal or when
 // SMARTDISK_NO_UPDATE_CHECK is set.
 func (a *App) updateHint(ctx context.Context) {
-	if !update.IsRelease(a.Version) || a.root() || !a.StderrTTY || a.Getenv("SMARTDISK_NO_UPDATE_CHECK") != "" {
+	if !update.IsRelease(a.Version) || a.root() || !a.StderrTTY || a.Getenv("SMARTDISK_NO_UPDATE_CHECK") != "" || a.appBundle() != "" {
 		return
 	}
 	if latest := a.Update.Hint(ctx, a.Version, a.statePath(), a.Now(), 24*time.Hour); latest != "" {

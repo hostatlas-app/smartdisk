@@ -64,6 +64,11 @@ smartdisk update            # or: smartdisk update -check
 checks at most once a day whether a newer version exists and prints a one-line hint
 (`SMARTDISK_NO_UPDATE_CHECK=1` turns this off).
 
+The smartdisk inside **SmartDisk for Mac** (`SmartDisk.app/Contents/Helpers`, linked to
+`/usr/local/bin/smartdisk` by the app's "Install Command Line Tool…") is updated together with the
+app: there `smartdisk update` points to SmartDisk → Check for Updates… and replaces nothing, and
+the daily hint stays off.
+
 ## Quick start
 
 ```bash

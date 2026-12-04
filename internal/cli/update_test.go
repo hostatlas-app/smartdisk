@@ -170,3 +170,62 @@ func TestUpdateHint(t *testing.T) {
 		}
 	}
 }
+
+// appEngine puts a smartdisk inside SmartDisk.app/Contents/Helpers and a
+// link to it in a bin folder, as "Install Command Line Tool" does.
+func appEngine(t *testing.T) (app, link string) {
+	t.Helper()
+	root := t.TempDir()
+	app = filepath.Join(root, "SmartDisk.app")
+	helpers := filepath.Join(app, "Contents", "Helpers")
+	if err := os.MkdirAll(helpers, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(helpers, "smartdisk"), []byte("app engine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(root, "bin")
+	_ = os.Mkdir(bin, 0o755)
+	link = filepath.Join(bin, "smartdisk")
+	if err := os.Symlink(filepath.Join(helpers, "smartdisk"), link); err != nil {
+		t.Fatal(err)
+	}
+	app, _ = filepath.EvalSymlinks(app)
+	return app, link
+}
+
+func TestUpdateInsideApp(t *testing.T) {
+	app, link := appEngine(t)
+	for _, args := range [][]string{{"update"}, {"update", "-check"}, {"update", "-force"}} {
+		h := newHarness(t)
+		release(t, h)
+		h.app.Executable = func() (string, error) { return link, nil }
+		h.expect(t, h.run(args...), 0, []string{"This smartdisk is part of " + app + " and is updated together with the app.",
+			"Check for Updates…"}, nil)
+		if got, _ := os.ReadFile(link); string(got) != "app engine" {
+			t.Errorf("%v replaced the app's engine: %q", args, got)
+		}
+	}
+
+	// No daily hint either: Sparkle does that.
+	h := newHarness(t)
+	release(t, h)
+	h.app.StderrTTY = true
+	h.app.Executable = func() (string, error) { return link, nil }
+	h.run("list")
+	if h.err() != "" {
+		t.Errorf("hint printed: %q", h.err())
+	}
+}
+
+func TestUpdateNotAnAppBundle(t *testing.T) {
+	// A Helpers folder outside an .app is an ordinary install.
+	root := t.TempDir()
+	exe := filepath.Join(root, "Tools", "Contents", "Helpers", "smartdisk")
+	_ = os.MkdirAll(filepath.Dir(exe), 0o755)
+	_ = os.WriteFile(exe, []byte("old"), 0o755)
+	h := newHarness(t)
+	release(t, h)
+	h.app.Executable = func() (string, error) { return exe, nil }
+	h.expect(t, h.run("update", "-check"), 0, []string{"A newer version is available"}, nil)
+}
