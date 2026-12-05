@@ -1,5 +1,5 @@
 {
-  "comment": "Shared test vectors for the drive ID. Checked by internal/driveid (Go) and cloud/test (Worker). The first two were produced by the deployed Worker.",
+  "comment": "Shared test vectors for the drive ID. Source of truth; checked by internal/driveid (Go). A copy lives in hostatlas-app/smartdisk-cloud at test/fixtures/drive-id-vectors.json and is checked by the cloud Worker; both files must stay in sync. The first two were produced by the deployed Worker.",
   "vectors": [
     { "model": "WDC WD120EDBZ-11B1HA0", "serial": "TESTSER1", "id": "HD-NPFPB-VCAXQ" },
     { "model": "  wdc  wd120edbz-11b1ha0 ", "serial": "testser1", "id": "HD-NPFPB-VCAXQ" },

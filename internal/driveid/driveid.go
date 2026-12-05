@@ -3,8 +3,10 @@
 // Package driveid computes the stable drive ID of the HostAtlas SmartDisk Cloud
 // (HD-XXXXX-XXXXX) from a drive's model and serial number.
 //
-// The algorithm must match driveIdFor in cloud/src/index.ts exactly; both
+// The algorithm must match driveIdFor in the cloud Worker exactly; both
 // sides are tested against the shared vectors in testdata/vectors.json.
+// That file is the source of truth. A copy lives in hostatlas-app/smartdisk-cloud
+// at test/fixtures/drive-id-vectors.json; both must stay in sync.
 package driveid
 
 import (

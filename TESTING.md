@@ -9,7 +9,6 @@
 | Coverage gate | `go test -coverpkg=./internal/... -coverprofile=cover.out ./...` then `go run ./tools/covergate -profile cover.out -prefix internal/ -exclude '_(darwin|linux)\.go$' -min 97` |
 | Fuzzing (decoders of untrusted bytes) | `go test -run='^$' -fuzz='^FuzzDecode$' -fuzztime=45s ./internal/ata` – also `nvme`, `drivedb` (`FuzzParse`, `FuzzRawValue`), `plist`, `pdf`, `sat` |
 | Installer | `go test ./scripts/` (runs `install.sh` against a local release server) · `shellcheck scripts/*.sh` |
-| Cloud Worker | `cd cloud && npm ci && npm run check && npm test` (local D1/R2, no account) |
 
 How the code is tested without hardware:
 
@@ -23,8 +22,9 @@ How the code is tested without hardware:
   (`httptest`), a signed fake release bucket and a ticking clock. Golden files in
   `internal/cli/testdata` and `internal/report/testdata` pin the output; regenerate them with
   `go test ./internal/cli/ ./internal/report/ -update` and review the diff.
-- **Shared vectors.** `internal/driveid/testdata/vectors.json` is checked by the Go client and by
-  the Worker, so both compute the same drive IDs.
+- **Shared vectors.** `internal/driveid/testdata/vectors.json` is the source of truth for drive IDs.
+  A copy lives in `hostatlas-app/smartdisk-cloud` at `test/fixtures/drive-id-vectors.json` and is
+  checked by the cloud Worker; both files must stay in sync.
 
 - **Fake sysfs.** `internal/linux` builds a temporary `/sys` with the kernel's symlink layout (SATA
   disk with LVM, NVMe, USB disk, SD card, card reader, virtual and loop devices), a mount table and

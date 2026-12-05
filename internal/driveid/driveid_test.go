@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-// The vectors are shared with the cloud Worker's tests, so both
-// implementations are pinned to the same results.
+// The vectors are shared with the cloud Worker's tests (a copy lives in
+// hostatlas-app/smartdisk-cloud at test/fixtures/drive-id-vectors.json, keep
+// both in sync), so both implementations are pinned to the same results.
 func TestVectors(t *testing.T) {
 	b, err := os.ReadFile("testdata/vectors.json")
 	if err != nil {

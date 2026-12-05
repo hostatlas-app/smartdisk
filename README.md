@@ -285,8 +285,8 @@ Configuration:
 | `SMARTDISK_CLOUD_URL` | Cloud endpoint (default: `https://smartdisk.cloud`) |
 | `SMARTDISK_NO_UPLOAD_PROMPT` | Set to any value to skip the upload question after a check |
 
-The backend lives in [`cloud/`](cloud/): a Cloudflare Worker with D1 (searchable index) and R2
-(unmodified report bodies). See [cloud/README.md](cloud/README.md).
+The backend is a Cloudflare Worker with D1 (searchable index) and R2 (unmodified report bodies);
+it is maintained in a separate repository.
 
 ## Releases
 
@@ -601,20 +601,19 @@ separately tested packages under `internal/`:
 | `bench` | Sequential and random 4K read and write at queue depth 1 |
 | `pdf` | Small built-in PDF writer |
 | `cloud` | Cloud payload, upload, lookup |
-| `driveid` | Stable drive IDs (shared test vectors with the Worker) |
+| `driveid` | Stable drive IDs (test vectors shared with the cloud backend) |
 | `update` | `smartdisk update` (signature-verified) and the daily update hint |
 | `disk`, `plist`, `term` | Disk model, XML plist parser, terminal helpers |
 
 | Path | Contents |
 |---|---|
-| `cloud/` | Cloudflare Worker backend of the HostAtlas SmartDisk Cloud |
 | `tools/signrelease` | Ed25519 key generation, signing and verification of release checksums |
 | `tools/releaselayout` | Builds the release bucket layout and `version.json` |
 | `scripts/` | `install.sh` and the R2 upload script |
 | `.goreleaser.yml`, `.github/workflows/` | Release build and CI |
 
 Run the tests with `go test ./...`. [TESTING.md](TESTING.md) describes the automated checks
-(lint, race detector, coverage gate, fuzzing, Worker tests) and the hardware checklist used
+(lint, race detector, coverage gate, fuzzing, download counter Worker tests) and the hardware checklist used
 before each release.
 
 ## Third-party software
