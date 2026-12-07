@@ -10,6 +10,11 @@
 // nothing else that identifies a person is stored – only the day, what was
 // fetched (file, version, platform), the kind and version of the client and
 // the country.
+//
+// version.json may be read by any web page (CORS), so smartdisk.io can show
+// the current versions; a request from a page (it carries an Origin header,
+// which the CLI and Sparkle never send) is not an update check and is not
+// counted.
 
 export type Client = "cli" | "script" | "app" | "browser" | "other";
 
@@ -82,16 +87,26 @@ export async function record(db: D1Database, hit: Hit, who: Client, from: string
     .run();
 }
 
+// readable: the files any web page may read – the version, nothing else.
+export function readable(path: string): boolean {
+  return path === "/version.json";
+}
+
 export async function handle(
   req: Request,
   env: Env,
   ctx: ExecutionContext,
   origin: (r: Request) => Promise<Response> = (r) => fetch(r),
 ): Promise<Response> {
-  const res = await origin(req);
+  let res = await origin(req);
   const url = new URL(req.url);
+  const fromPage = req.headers.has("Origin");
+  if (readable(url.pathname)) {
+    res = new Response(res.body, res);
+    res.headers.set("Access-Control-Allow-Origin", "*");
+  }
   const hit = classify(url.hostname, url.pathname);
-  if (hit && counts(req, res)) {
+  if (hit && counts(req, res) && !(fromPage && hit.kind === "check")) {
     const country = String((req.cf as { country?: string } | undefined)?.country ?? "XX");
     const day = new Date().toISOString().slice(0, 10);
     // Counting never holds up or breaks a download.

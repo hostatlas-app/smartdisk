@@ -65,8 +65,8 @@ describe("handle", () => {
     await env.DB.exec("DELETE FROM downloads");
   });
 
-  async function hit(url: string, ua: string, status = 200, country = "DE") {
-    const req = new Request(url, { headers: { "User-Agent": ua } });
+  async function hit(url: string, ua: string, status = 200, country = "DE", origin?: string) {
+    const req = new Request(url, { headers: { "User-Agent": ua, ...(origin ? { Origin: origin } : {}) } });
     Object.defineProperty(req, "cf", { value: { country } });
     const ctx = createExecutionContext();
     const res = await handle(req, env, ctx, async () => new Response("body", { status }));
@@ -94,6 +94,24 @@ describe("handle", () => {
     ]);
     const days = await env.DB.prepare("SELECT DISTINCT day FROM downloads").all();
     expect(days.results).toEqual([{ day }]);
+  });
+
+  it("lets web pages read version.json without counting it as a check", async () => {
+    const page = await hit("https://releases.smartdisk.io/version.json", "Mozilla/5.0", 200, "DE", "https://smartdisk.io");
+    expect(page.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(await page.text()).toBe("body");
+    const app = await hit("https://download.smartdisk.io/version.json", "SmartDisk/0.2.1 Sparkle/2.10.1");
+    expect(app.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    const other = await hit("https://download.smartdisk.io/appcast.xml", "Mozilla/5.0", 200, "DE", "https://smartdisk.io");
+    expect(other.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    const dmg = await hit("https://download.smartdisk.io/latest/SmartDisk.dmg", "Mozilla/5.0", 200, "DE", "https://smartdisk.io");
+    expect(dmg.headers.get("Access-Control-Allow-Origin")).toBeNull();
+
+    const { results } = await env.DB.prepare("SELECT kind, file, client FROM downloads ORDER BY file").all();
+    expect(results).toEqual([
+      { kind: "download", file: "latest/SmartDisk.dmg", client: "browser" },
+      { kind: "check", file: "version.json", client: "app" },
+    ]);
   });
 
   it("still answers when counting fails", async () => {
