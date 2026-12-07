@@ -1,5 +1,5 @@
 smartdisk v0.5.0 – disk health check for macOS
-Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+Copyright (c) 2026 HostAtlas Technologies LLC. Licensed under the Apache License 2.0.
 
 Usage:
   smartdisk                   choose disks from a list and show their report

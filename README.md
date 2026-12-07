@@ -5,7 +5,8 @@ health verdict (GOOD / CAUTION / BAD), power-on hours, temperature, SMART attrib
 a surface read test, PDF reports, SMART for USB hard disks (which macOS normally does not
 allow) – and the HostAtlas SmartDisk Cloud, which stores reports unmodified under a unique ID.
 
-Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+Copyright (c) 2026 HostAtlas Technologies LLC. Licensed under the
+[Apache License, Version 2.0](LICENSE).
 
 ## Highlights
 
@@ -622,3 +623,17 @@ smartdisk contains no code from smartmontools (GPL-2.0): `drivedb.h` is only rea
 runtime, and `smartctl` is at most called as a separate program. The USB and ATA protocols
 are implemented from the open standards (USB Mass Storage Bulk-Only Transport, T10 SAT,
 ATA/ACS). libusb (LGPL-2.1) is loaded dynamically at runtime and is not bundled.
+
+## License
+
+Copyright (c) 2026 HostAtlas Technologies LLC.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this software
+except in compliance with the License. See [LICENSE](LICENSE) for the full text and
+[NOTICE](NOTICE) for attribution notices. Unless required by applicable law or agreed to in
+writing, the software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
+ANY KIND, either express or implied.
+
+"HostAtlas" and "SmartDisk" are names of HostAtlas Technologies LLC; the license does not grant
+permission to use them (Apache-2.0, section 6). The HostAtlas SmartDisk Cloud service at
+smartdisk.cloud is not part of this repository and is not covered by this license.

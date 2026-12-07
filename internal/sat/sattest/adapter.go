@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package sattest emulates a USB-SATA bridge (Bulk-Only Transport with ATA
 // PASS-THROUGH) in front of a real drive's recorded sectors, with fault

@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package api is smartdisk's machine-readable interface: the JSON written by
 // `--json` and read by the macOS app. It is a stable, versioned contract –

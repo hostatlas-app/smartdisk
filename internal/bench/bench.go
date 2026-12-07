@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package bench measures how fast a disk reads and writes: sequentially in
 // 1 MiB blocks and randomly in 4 KiB blocks, one request at a time.

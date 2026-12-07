@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package selftest runs the drive's own self-tests (ATA SMART EXECUTE
 // OFF-LINE IMMEDIATE). The drive tests itself; the short test takes a few

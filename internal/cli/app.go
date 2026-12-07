@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package cli is the smartdisk command line. Everything it touches – the
 // terminal, the platform, the cloud, the release bucket, the clock – is
@@ -27,7 +28,7 @@ import (
 )
 
 // Copyright is printed by --version, --help and --info.
-const Copyright = "Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved."
+const Copyright = "Copyright (c) 2026 HostAtlas Technologies LLC. Licensed under the Apache License 2.0."
 
 // RawDevice is an opened raw disk for the read test.
 type RawDevice interface {

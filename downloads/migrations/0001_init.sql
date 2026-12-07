@@ -1,4 +1,5 @@
--- Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+-- Copyright 2026 HostAtlas Technologies LLC
+-- SPDX-License-Identifier: Apache-2.0
 --
 -- Downloads and update checks per day. No IP addresses, no user agents:
 -- `client` is one of cli, script, app, browser, other; `country` is the

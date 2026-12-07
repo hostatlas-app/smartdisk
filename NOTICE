@@ -1,0 +1,9 @@
+smartdisk
+Copyright 2026 HostAtlas Technologies LLC
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+smartdisk contains no third-party source code. At runtime it may read the
+drive database (drivedb.h) of an installed smartmontools (GPL-2.0) as data,
+call smartctl as a separate program, and load libusb (LGPL-2.1) dynamically;
+none of these is distributed with smartdisk.

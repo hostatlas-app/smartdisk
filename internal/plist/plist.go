@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package plist decodes XML property lists, as printed by `diskutil -plist`
 // and `ioreg -a`, into plain Go values without external dependencies.

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+# Copyright 2026 HostAtlas Technologies LLC
+# SPDX-License-Identifier: Apache-2.0
 #
 # smartdisk installer for macOS and Linux:
 #

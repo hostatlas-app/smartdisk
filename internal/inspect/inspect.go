@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package inspect turns the checks of a used drive – SMART, tampering, the
 // drive's self-test, a surface read test and its history in the cloud – into

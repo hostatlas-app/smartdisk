@@ -1,5 +1,6 @@
 #!/bin/sh
-# Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+# Copyright 2026 HostAtlas Technologies LLC
+# SPDX-License-Identifier: Apache-2.0
 #
 # Uploads the bucket layout built by tools/releaselayout to Cloudflare R2
 # (releases.smartdisk.io). Runs only in the release workflow on a tag.

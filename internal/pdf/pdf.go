@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package pdf renders smartdisk's ANSI-colored terminal report as an A4 PDF
 // with a small, dependency-free writer (standard Type 1 fonts, WinAnsi).

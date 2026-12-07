@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package cloud talks to the HostAtlas SmartDisk Cloud: it builds report uploads
 // (including the unmodified sectors read from the drive), uploads them and

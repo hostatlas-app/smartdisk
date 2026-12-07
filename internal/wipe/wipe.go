@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package wipe overwrites a whole disk with zeros and checks the result by
 // reading it back – NIST SP 800-88 "Clear" for hard disks. One pass is

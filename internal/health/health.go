@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package health rates a drive GOOD / CAUTION / BAD in the spirit of
 // CrystalDiskInfo, and cross-checks SMART against the drive's independent

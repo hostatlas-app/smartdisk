@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package nvme decodes the NVMe Identify Controller structure and the
 // SMART / Health Information log page into smartdisk's health data model.

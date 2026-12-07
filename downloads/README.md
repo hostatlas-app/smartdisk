@@ -3,7 +3,8 @@
 A Cloudflare Worker in front of both release buckets. It hands every request to the bucket
 unchanged and counts downloads and update checks per day in D1.
 
-Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+Copyright (c) 2026 HostAtlas Technologies LLC. Licensed under the
+[Apache License, Version 2.0](../LICENSE).
 
 | Domain | Bucket | Contents |
 |---|---|---|

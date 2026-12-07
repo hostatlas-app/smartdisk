@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 
 // Package rescue copies a failing disk to an image, the way GNU ddrescue
 // does: the readable parts first and fast, the damaged areas last and

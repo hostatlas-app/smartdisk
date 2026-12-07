@@ -1,3 +1,6 @@
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
+
 //go:build linux
 
 // Command linuxprobe prints what the Linux platform layer sees: disks,

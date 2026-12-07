@@ -1,4 +1,5 @@
-// Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+// Copyright 2026 HostAtlas Technologies LLC
+// SPDX-License-Identifier: Apache-2.0
 //
 // Worker tests run inside workerd with local D1, R2 and rate-limit bindings
 // (no Cloudflare account needed). D1 migrations are applied per test file.
