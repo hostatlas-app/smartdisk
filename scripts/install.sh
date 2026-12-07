@@ -27,7 +27,7 @@ VERSION="${SMARTDISK_VERSION:-latest}"
 
 # Release signing key, base64 Ed25519 – the same as internal/update/release.pub
 # (a test keeps them equal). SMARTDISK_PUBLIC_KEY replaces it in tests.
-PUBLIC_KEY="${SMARTDISK_PUBLIC_KEY:-0sEMEwLK4Fe9LmG7TsWyzhSrfcNfVrmYean952JzBBU=}"
+PUBLIC_KEY="${SMARTDISK_PUBLIC_KEY:-eZ+rrhuBfnFd3SBfCupsHporDZaPpn5QzQ1AQizq65c=}"
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'smartdisk install: %s\n' "$*" >&2; exit 1; }

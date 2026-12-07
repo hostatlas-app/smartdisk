@@ -71,6 +71,11 @@ app: there `smartdisk update` points to SmartDisk → Check for Updates… and r
 the daily hint stays off. A smartdisk installed with Homebrew is updated with
 `brew upgrade smartdisk`; `smartdisk update` says so and leaves Homebrew's copy alone.
 
+**Release key changed after v0.6.2.** Releases from v0.7.0 on are signed with a new key. A smartdisk
+v0.4.0–v0.6.2 installed with `install.sh` refuses them (`smartdisk update` reports a signature error
+and replaces nothing); run the install command above once to move to the new key. Homebrew and
+SmartDisk for Mac are not affected.
+
 ## Quick start
 
 ```bash
