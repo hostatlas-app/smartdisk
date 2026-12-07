@@ -199,6 +199,15 @@ func TestInspectUSB(t *testing.T) {
 		t.Errorf("%d sessions, self-tests %v", h.sys.sessions, h.sys.adapter.SelfTests)
 	}
 
+	// Asked first when interactive: no means nothing happens.
+	h = inspectable(newHarness(t).root().interactive("n\n"), "disk12")
+	h.expect(t, h.run("inspect", "disk12", "-no-cloud"), 0, []string{"is ejected for a moment", "Eject it and continue? [Y/n]"}, nil)
+	if h.sys.sessions != 0 || strings.Contains(h.out(), "Advice") {
+		t.Errorf("ran after no: %d sessions", h.sys.sessions)
+	}
+	h = inspectable(newHarness(t).root().interactive("\n"), "disk12")
+	h.expect(t, h.run("inspect", "disk12", "-no-cloud"), 0, []string{"Eject it and continue?", "Self-test               ● the drive's short self-test passed"}, nil)
+
 	// USB-to-NVMe: SMART, but no self-test.
 	h = inspectable(withRealtek(newHarness(t).root()), "disk6")
 	h.expect(t, h.run("inspect", "disk6", "-no-cloud"), 0, []string{

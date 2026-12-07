@@ -272,6 +272,15 @@ func (a *App) cmdInspect(ctx context.Context, args []string) int {
 	a.println("  looks up its history in the SmartDisk Cloud – to tell whether a used drive is worth buying.")
 	a.println(a.paint(term.Dim, "  Read-only – nothing is written to the disk. Press Ctrl-C to stop."))
 	a.println()
+	if d.USB != nil && a.usbNote(d) == "" {
+		// SMART over USB takes the disk away from the system for a moment.
+		a.println(a.paint(term.Dim, "  To read SMART over USB, "+d.ID+" is ejected for a moment and mounted again afterwards."))
+		if a.Interactive && !a.ask(a.paint(term.Bold, "Eject it and continue? [Y/n] "), true) {
+			a.println()
+			return 0
+		}
+		a.println()
+	}
 
 	pr := &progress{a: a}
 	r := a.runInspect(ctx, d, inspectOptions{selfTest: !*noSelfTest, cloud: !*noCloud}, inspectHooks{
