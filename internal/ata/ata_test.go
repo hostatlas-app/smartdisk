@@ -595,8 +595,8 @@ func FuzzDecode(f *testing.F) {
 	f.Add(id, sector(attr(9, false, 100, 100, 1)), sector([]byte{9, 0}), make([]byte, 512))
 	db := emptyDB()
 	f.Fuzz(func(t *testing.T, ident, data, thresh, selftest []byte) {
-		d, err := Decode(Sectors{Identify: ident, SmartData: data, Thresholds: thresh, SelfTestLog: selftest,
-			Logs: map[string][]byte{DevStatKey(1): data, FarmHeaderKey: thresh, FarmInfoKey: selftest}}, db)
+		d, err := Decode(Sectors{Identify: ident, SmartData: data, Thresholds: thresh, SelfTestLog: selftest, ErrorLog: selftest,
+			Logs: map[string][]byte{DevStatKey(1): data, FarmHeaderKey: thresh, FarmInfoKey: selftest, RawExtErrorLog: data}}, db)
 		if err == nil && d == nil {
 			t.Fatal("nil data without error")
 		}
