@@ -551,6 +551,16 @@ func TestCollectExtraLogs(t *testing.T) {
 	if logs[FarmHeaderKey] != nil {
 		t.Error("FARM read on a non-Seagate drive")
 	}
+	// The extended error log: a bridge that refuses the long read gets page 0.
+	binary.LittleEndian.PutUint16(dir[LogExtError*2:], 4)
+	ext := make([]byte, SectorSize)
+	fixChecksum(ext)
+	g.pages[[2]int{LogExtError, 0}] = ext
+	logs = map[string][]byte{}
+	CollectExtraLogs(g.read, "WDC WD120EDBZ", "", logs)
+	if string(logs[RawExtErrorLog]) != string(ext) {
+		t.Error("extended error log page 0 not read")
+	}
 	// No GPL directory: nothing, no panic.
 	logs = map[string][]byte{}
 	CollectExtraLogs((&fakeGPL{}).read, "ST4000DM004", "", logs)
