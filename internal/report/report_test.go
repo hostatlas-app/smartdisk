@@ -206,3 +206,35 @@ func TestRowSkipsEmptyAndHeaderWidth(t *testing.T) {
 		t.Errorf("%q", out)
 	}
 }
+
+func loggedErrors(n int) *smart.Data {
+	d := &smart.Data{}
+	d.AtaSmartErrorLog.Summary.Count = 119
+	for i := range n {
+		d.AtaSmartErrorLog.Summary.Table = append(d.AtaSmartErrorLog.Summary.Table, smart.ErrorEntry{
+			ErrorNumber: 119 - i, LifetimeHours: int64(4711 - i),
+			CompletionRegisters: smart.ErrorRegisters{Error: 0x40, Status: 0x51, LBA: 123456},
+			ErrorDescription:    "Error: UNC at LBA = 0x0001e240 = 123456",
+			PreviousCommands:    []smart.ErrorCommand{{CommandName: "FLUSH CACHE EXT"}, {CommandName: "READ FPDMA QUEUED"}},
+		})
+	}
+	return d
+}
+
+func TestErrorLogTable(t *testing.T) {
+	got := render(func(p Printer) { p.ErrorLogTable(loggedErrors(5)) })
+	for _, want := range []string{
+		"ATA error log – 119 errors since manufacture, 5 still logged",
+		"#119        4,711  UNC            123,456           READ FPDMA QUEUED",
+		"#115",
+		"Registers and the commands before each error: --json",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("table lacks %q:\n%s", want, got)
+		}
+	}
+	got = render(func(p Printer) { p.ErrorLogTable(loggedErrors(12)) })
+	if strings.Contains(got, "#109") || !strings.Contains(got, "… 2 more") {
+		t.Errorf("long log not cut at %d:\n%s", ErrorLogShown, got)
+	}
+}

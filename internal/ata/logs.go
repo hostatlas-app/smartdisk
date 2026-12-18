@@ -201,8 +201,8 @@ func IsSeagate(model, family string) bool {
 // GPLReader reads General Purpose logs (READ LOG EXT); count is in sectors.
 type GPLReader func(addr byte, page uint16, count int) ([]byte, error)
 
-// CollectExtraLogs reads Device Statistics and, for Seagate drives, FARM
-// through a GPL reader into logs. Failures are silent: these logs are
+// CollectExtraLogs reads Device Statistics, the extended error log and, for
+// Seagate drives, FARM through a GPL reader into logs. Failures are silent: these logs are
 // optional and many bridges or drives do not support them.
 func CollectExtraLogs(read GPLReader, model, family string, logs map[string][]byte) {
 	dir, err := read(LogDirectory, 0, 1) // GPL directory: word N = pages of log N
@@ -222,6 +222,14 @@ func CollectExtraLogs(read GPLReader, model, family string, logs map[string][]by
 					}
 				}
 			}
+		}
+	}
+	if n := pagesOf(LogExtError); n > 0 {
+		// All pages in one read; bridges that refuse long reads get page 0.
+		if b, err := read(LogExtError, 0, min(n, MaxExtErrorPages)); err == nil && len(b) >= SectorSize {
+			logs[RawExtErrorLog] = b
+		} else if b, err := read(LogExtError, 0, 1); err == nil && len(b) >= SectorSize {
+			logs[RawExtErrorLog] = b
 		}
 	}
 	if n := pagesOf(LogSeagateFARM); n >= 6 && IsSeagate(model, family) {

@@ -58,6 +58,39 @@ func TestReadSectorsElements(t *testing.T) {
 	}
 }
 
+func TestReadSectorsExtendedErrorLog(t *testing.T) {
+	a := sattest.New(t)
+	binary.LittleEndian.PutUint16(a.LogDir[ata.LogExtError*2:], 2)
+	log := make([]byte, 2*ata.SectorSize)
+	log[0], log[ata.SectorSize] = 1, 1
+	binary.LittleEndian.PutUint16(log[2:], 1)   // newest: slot 1
+	binary.LittleEndian.PutUint16(log[500:], 3) // three errors since manufacture
+	e := log[4:]
+	e[12] = 0x60                                  // READ FPDMA QUEUED
+	e[90+1], e[90+4], e[90+11] = 0x40, 0x2A, 0x51 // UNC at LBA 0x2a
+	binary.LittleEndian.PutUint16(e[90+32:], 812)
+	fixChecksum(log[:ata.SectorSize])
+	fixChecksum(log[ata.SectorSize:])
+	a.Sectors[ata.RawExtErrorLog] = log
+
+	s, err := a.Device().ReadSectors(drivedb.New(""), func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(s.Logs[ata.RawExtErrorLog], log) {
+		t.Fatalf("read %d bytes of the extended error log, want both pages", len(s.Logs[ata.RawExtErrorLog]))
+	}
+	d, err := ata.Decode(s, drivedb.New(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := d.ErrorLogEntries()
+	if d.ErrorLogCount() != 3 || len(got) != 1 || got[0].LifetimeHours != 812 || got[0].CompletionRegisters.LBA != 0x2A ||
+		got[0].PreviousCommands[0].CommandName != "READ FPDMA QUEUED" {
+		t.Errorf("count %d, entries %+v", d.ErrorLogCount(), got)
+	}
+}
+
 func TestReadSectorsOptionalParts(t *testing.T) {
 	a := sattest.New(t)
 	a.Reject = func(cdb []byte) bool {

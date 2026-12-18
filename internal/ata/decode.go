@@ -90,9 +90,8 @@ func Decode(s Sectors, db *drivedb.DB) (*smart.Data, error) {
 	if ChecksumOK(s.SelfTestLog) {
 		d.AtaSmartSelfTestLog.Standard.Table = parseSelfTestLog(s.SelfTestLog)
 	}
-	if ChecksumOK(s.ErrorLog) {
-		d.AtaSmartErrorLog.Summary.Count = int(binary.LittleEndian.Uint16(s.ErrorLog[452:]))
-	}
+	d.AtaSmartErrorLog.Summary = ParseSummaryErrorLog(s.ErrorLog)
+	d.AtaSmartErrorLog.Extended = ParseExtErrorLog(s.Logs[RawExtErrorLog])
 	return d, nil
 }
 

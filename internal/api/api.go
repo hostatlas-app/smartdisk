@@ -153,6 +153,65 @@ type SelfTest struct {
 	LifetimeHours int64  `json:"lifetime_hours"`
 }
 
+// ErrorLog is what the drive recorded about commands that failed.
+type ErrorLog struct {
+	// Count is the drive's error count since manufacture; Entries are the
+	// ones it still holds, newest first (the summary log keeps five).
+	Count   int        `json:"count"`
+	Log     string     `json:"log"` // "extended" (0x03) or "summary" (0x01)
+	Entries []ATAError `json:"entries"`
+}
+
+// ATAError is one logged error: the registers the failing command ended
+// with and the commands before it (oldest first, the failing one last).
+type ATAError struct {
+	Number         int             `json:"number"`
+	LifetimeHours  int64           `json:"lifetime_hours"`
+	Description    string          `json:"description"` // "Error: UNC at LBA = 0x… = …"
+	ErrorRegister  int             `json:"error_register"`
+	StatusRegister int             `json:"status_register"`
+	LBA            int64           `json:"lba"`
+	Count          int             `json:"count"`
+	Commands       []LoggedCommand `json:"commands"`
+}
+
+// LoggedCommand is a command in an error log entry.
+type LoggedCommand struct {
+	Name                string `json:"name"` // "READ FPDMA QUEUED"
+	Command             int    `json:"command"`
+	Features            int    `json:"features"`
+	Count               int    `json:"count"`
+	LBA                 int64  `json:"lba"`
+	PowerupMilliseconds int64  `json:"powerup_milliseconds"`
+}
+
+// NewErrorLog converts the drive's error log; nil when it holds nothing.
+func NewErrorLog(s *smart.Data) *ErrorLog {
+	count, entries := s.ErrorLogCount(), s.ErrorLogEntries()
+	if count == 0 && len(entries) == 0 {
+		return nil
+	}
+	l := &ErrorLog{Count: count, Log: "summary", Entries: []ATAError{}}
+	if len(s.AtaSmartErrorLog.Extended.Table) > 0 || (len(entries) == 0 && s.AtaSmartErrorLog.Extended.Count > 0) {
+		l.Log = "extended"
+	}
+	for _, e := range entries {
+		r := e.CompletionRegisters
+		a := ATAError{
+			Number: e.ErrorNumber, LifetimeHours: e.LifetimeHours, Description: e.ErrorDescription,
+			ErrorRegister: r.Error, StatusRegister: r.Status, LBA: r.LBA, Count: r.Count, Commands: []LoggedCommand{},
+		}
+		for _, c := range e.PreviousCommands {
+			a.Commands = append(a.Commands, LoggedCommand{
+				Name: c.CommandName, Command: c.Registers.Command, Features: c.Registers.Features,
+				Count: c.Registers.Count, LBA: c.Registers.LBA, PowerupMilliseconds: c.PowerupMilliseconds,
+			})
+		}
+		l.Entries = append(l.Entries, a)
+	}
+	return l
+}
+
 // Report is everything known about one disk.
 type Report struct {
 	Schema        int        `json:"schema"`
@@ -171,6 +230,9 @@ type Report struct {
 	Values        Values     `json:"values"`
 	Attributes    []Attr     `json:"attributes"`
 	SelfTests     []SelfTest `json:"self_tests"`
+	// ErrorLog is the drive's ATA error log; absent when it logged no error
+	// or the log could not be read.
+	ErrorLog *ErrorLog `json:"error_log,omitempty"`
 	// Capture is the complete report file – the cloud upload format with the
 	// unmodified sectors – as a string, so it can be saved byte for byte and
 	// handed to `pdf -from` or `upload -from`. Empty without SMART identity.
@@ -259,6 +321,7 @@ func NewReport(d *disk.Disk, s *smart.Data, readErr error, usbNote string) Repor
 	for _, t := range s.SelfTests() {
 		r.SelfTests = append(r.SelfTests, SelfTest{Type: t.Type.String, Status: t.Status.String, Passed: t.Status.Passed, LifetimeHours: t.LifetimeHours})
 	}
+	r.ErrorLog = NewErrorLog(s)
 	return r
 }
 

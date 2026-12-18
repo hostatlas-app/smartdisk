@@ -227,3 +227,33 @@ func TestNewRescue(t *testing.T) {
 		t.Errorf("json %s", b)
 	}
 }
+
+func TestNewErrorLog(t *testing.T) {
+	if NewErrorLog(&smart.Data{}) != nil {
+		t.Error("error log for a drive without errors")
+	}
+	d := &smart.Data{}
+	d.AtaSmartErrorLog.Summary = smart.ErrorTable{Count: 119, Table: []smart.ErrorEntry{{
+		ErrorNumber: 119, LifetimeHours: 4711, ErrorDescription: "Error: UNC at LBA = 0x0000002a = 42",
+		CompletionRegisters: smart.ErrorRegisters{Error: 0x40, Status: 0x51, LBA: 42, Count: 8},
+		PreviousCommands: []smart.ErrorCommand{{CommandName: "READ DMA EXT", PowerupMilliseconds: 1234,
+			Registers: smart.CommandRegisters{Command: 0x25, Count: 8, LBA: 42}}},
+	}}}
+	l := NewErrorLog(d)
+	b, err := json.Marshal(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"count":119,"log":"summary","entries":[{"number":119,"lifetime_hours":4711,` +
+		`"description":"Error: UNC at LBA = 0x0000002a = 42","error_register":64,"status_register":81,"lba":42,"count":8,` +
+		`"commands":[{"name":"READ DMA EXT","command":37,"features":0,"count":8,"lba":42,"powerup_milliseconds":1234}]}]}`
+	if string(b) != want {
+		t.Errorf("got  %s\nwant %s", b, want)
+	}
+	// Only a count (entries unreadable): still reported, with no entries.
+	d = &smart.Data{}
+	d.AtaSmartErrorLog.Summary.Count = 3
+	if l := NewErrorLog(d); l == nil || l.Count != 3 || len(l.Entries) != 0 {
+		t.Errorf("count only: %+v", l)
+	}
+}

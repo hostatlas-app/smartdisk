@@ -147,6 +147,10 @@ func (p Printer) Report(in Input) health.Result {
 		p.Blank()
 		p.AttrTable(s)
 	}
+	if len(s.ErrorLogEntries()) > 0 {
+		p.Blank()
+		p.ErrorLogTable(s)
+	}
 	p.Blank()
 	return h
 }
@@ -369,5 +373,38 @@ func (p Printer) AttrTable(s *smart.Data) {
 			raw = fmt.Sprint(a.Raw.Value)
 		}
 		fmt.Fprintf(p.W, "  %s  %-3s %-28s %5d %5d %6d  %s\n", p.Paint(code, mark), fmt.Sprintf("%02X", a.ID), a.Name, a.Value, a.Worst, a.Thresh, raw)
+	}
+}
+
+// ErrorLogShown is how many logged errors the report lists; --json has all.
+const ErrorLogShown = 10
+
+// ErrorLogTable lists the drive's newest logged errors: when, what went
+// wrong, where, and the command that failed.
+func (p Printer) ErrorLogTable(s *smart.Data) {
+	entries := s.ErrorLogEntries()
+	title := "ATA error log"
+	if c := s.ErrorLogCount(); c > 0 {
+		title += fmt.Sprintf(" – %s errors since manufacture, %s still logged", term.Thousands(int64(c)), term.Thousands(int64(len(entries))))
+	}
+	fmt.Fprintln(p.W, p.Paint(term.Bold, "  "+title))
+	fmt.Fprintln(p.W, p.Paint(term.Bold, fmt.Sprintf("     %-6s %10s  %-14s %-16s  %s", "Error", "Hours", "Type", "LBA", "Failed command")))
+	for _, e := range entries[:min(len(entries), ErrorLogShown)] {
+		r := e.CompletionRegisters
+		kind := strings.TrimPrefix(strings.SplitN(e.ErrorDescription, " at LBA", 2)[0], "Error: ")
+		if kind == "Error" {
+			kind = fmt.Sprintf("0x%02x", r.Error)
+		}
+		command := ""
+		if n := len(e.PreviousCommands); n > 0 {
+			command = e.PreviousCommands[n-1].CommandName
+		}
+		fmt.Fprintf(p.W, "  %s  %-6s %10s  %-14s %-16s  %s\n", p.Paint(term.Yellow, "●"), fmt.Sprintf("#%d", e.ErrorNumber),
+			term.Thousands(e.LifetimeHours), kind, term.Thousands(r.LBA), command)
+	}
+	if len(entries) > ErrorLogShown {
+		fmt.Fprintln(p.W, p.Paint(term.Dim, fmt.Sprintf("     … %d more – all of them with their registers: --json", len(entries)-ErrorLogShown)))
+	} else {
+		fmt.Fprintln(p.W, p.Paint(term.Dim, "     Registers and the commands before each error: --json"))
 	}
 }
