@@ -150,7 +150,7 @@ func (p Printer) Report(in Input) health.Result {
 	if len(s.ErrorLogEntries()) > 0 {
 		p.Blank()
 		p.ErrorLogTable(s)
-	} else if s.ErrorLogRead() {
+	} else if s.ErrorLogRead() || s.ErrorLogProblem != "" {
 		p.Blank()
 		p.EmptyErrorLog(s)
 	}
@@ -382,18 +382,30 @@ func (p Printer) AttrTable(s *smart.Data) {
 // ErrorLogShown is how many logged errors the report lists; --json has all.
 const ErrorLogShown = 10
 
-// EmptyErrorLog says that the drive returned an error log without entries –
+// EmptyErrorLog says that the drive returned an error log without entries,
+// or returned none (and why) –
 // and, when the device statistics count uncorrectable errors, that the drive
 // keeps no details about them.
 func (p Printer) EmptyErrorLog(s *smart.Data) {
 	line := "ATA error log – empty, the drive has logged no failed command"
 	if c := s.ErrorLogCount(); c > 0 {
 		line = fmt.Sprintf("ATA error log – %s errors since manufacture, none still logged", term.Thousands(int64(c)))
+	} else if !s.ErrorLogRead() {
+		line = "ATA error log – not returned by the drive or the USB adapter"
 	}
 	fmt.Fprintln(p.W, p.Paint(term.Bold, "  "+line))
+	if !s.ErrorLogRead() && s.ErrorLogProblem != "" {
+		for _, why := range strings.Split(s.ErrorLogProblem, "; ") {
+			fmt.Fprintln(p.W, p.Paint(term.Dim, "     "+why))
+		}
+	}
 	if ds := s.DevStats; ds != nil && ds.ReportedUncorrectable != nil && *ds.ReportedUncorrectable > 0 {
-		fmt.Fprintln(p.W, p.Paint(term.Dim, fmt.Sprintf("     The %s uncorrectable errors in the device statistics are only counted there –",
-			term.Thousands(*ds.ReportedUncorrectable))))
+		n := term.Thousands(*ds.ReportedUncorrectable)
+		if !s.ErrorLogRead() {
+			fmt.Fprintln(p.W, p.Paint(term.Dim, fmt.Sprintf("     Without the log there are no details about the %s uncorrectable errors in the device statistics.", n)))
+			return
+		}
+		fmt.Fprintln(p.W, p.Paint(term.Dim, fmt.Sprintf("     The %s uncorrectable errors in the device statistics are only counted there –", n)))
 		fmt.Fprintln(p.W, p.Paint(term.Dim, "     the drive keeps no details about them (when, where, which command)."))
 	}
 }

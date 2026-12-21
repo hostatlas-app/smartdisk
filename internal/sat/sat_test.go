@@ -106,6 +106,34 @@ func TestReadSectorsOptionalParts(t *testing.T) {
 	if s.SmartData == nil {
 		t.Error("SMART data missing")
 	}
+	// Why each log is missing is kept – and explains the missing error log.
+	for _, k := range []string{ata.RawSelfTestLog, ata.RawErrorLog, ata.RawLogDirectory, ata.RawExtErrorLog} {
+		if s.Failed[k] == "" {
+			t.Errorf("no reason for %s: %v", k, s.Failed)
+		}
+	}
+	d, err := ata.Decode(s, drivedb.New(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(d.ErrorLogProblem, "SMART READ LOG 0x01: ") ||
+		!strings.Contains(d.ErrorLogProblem, "; READ LOG EXT 0x03: the log directory could not be read") {
+		t.Errorf("error log problem: %q", d.ErrorLogProblem)
+	}
+	if d.ReadErrors[ata.RawErrorLog] == "" {
+		t.Errorf("read errors not kept: %v", d.ReadErrors)
+	}
+}
+
+// A drive that returns its logs has no read errors and no problem.
+func TestReadSectorsNoFailures(t *testing.T) {
+	s, err := sattest.New(t).Device().ReadSectors(drivedb.New(""), nolog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Failed[ata.RawErrorLog] != "" || s.Failed[ata.RawSelfTestLog] != "" {
+		t.Errorf("unexpected failures: %v", s.Failed)
+	}
 }
 
 func TestReadSectorsBadThresholdChecksum(t *testing.T) {

@@ -50,7 +50,7 @@ func ParseCapture(b []byte, db *drivedb.DB) (*Capture, error) {
 		}
 		raw[k] = bs
 	}
-	s, err := decodeCapture(raw, p.Smartctl, db)
+	s, err := decodeCapture(raw, p.ReadErrors, p.Smartctl, db)
 	if err != nil {
 		return nil, err
 	}
@@ -65,12 +65,13 @@ var ataSectors = map[string]bool{
 	ata.RawIdentify: true, ata.RawSmartData: true, ata.RawThresholds: true, ata.RawSelfTestLog: true, ata.RawErrorLog: true,
 }
 
-func decodeCapture(raw map[string][]byte, smartctl json.RawMessage, db *drivedb.DB) (*smart.Data, error) {
+func decodeCapture(raw map[string][]byte, failed map[string]string, smartctl json.RawMessage, db *drivedb.DB) (*smart.Data, error) {
 	switch {
 	case raw[ata.RawIdentify] != nil:
 		sec := ata.Sectors{
 			Identify: raw[ata.RawIdentify], SmartData: raw[ata.RawSmartData], Thresholds: raw[ata.RawThresholds],
 			SelfTestLog: raw[ata.RawSelfTestLog], ErrorLog: raw[ata.RawErrorLog], Logs: map[string][]byte{},
+			Failed: failed,
 		}
 		for k, v := range raw {
 			if !ataSectors[k] {

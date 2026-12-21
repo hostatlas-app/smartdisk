@@ -378,14 +378,24 @@ func (d *Device) ReadSectors(db *drivedb.DB, logf func(string, ...any)) (ata.Sec
 	}
 	if b, err := d.SMARTIn(ata.SMARTReadLog, ata.LogSelfTest); err == nil {
 		s.SelfTestLog = b
+	} else {
+		s.Fail(ata.RawSelfTestLog, err.Error())
 	}
 	if b, err := d.SMARTIn(ata.SMARTReadLog, ata.LogErrorSummary); err == nil {
 		s.ErrorLog = b
+	} else {
+		s.Fail(ata.RawErrorLog, err.Error())
 	}
 
 	logf("Reading device statistics …")
 	s.Logs = map[string][]byte{}
-	ata.CollectExtraLogs(d.ReadLogExt, id.Model, db.Lookup(id.Model, id.Firmware).Family, s.Logs)
+	if s.Failed == nil {
+		s.Failed = map[string]string{}
+	}
+	ata.CollectExtraLogs(d.ReadLogExt, id.Model, db.Lookup(id.Model, id.Firmware).Family, s.Logs, s.Failed)
+	if len(s.Failed) == 0 {
+		s.Failed = nil
+	}
 	return s, nil
 }
 

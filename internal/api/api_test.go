@@ -267,4 +267,13 @@ func TestNewErrorLog(t *testing.T) {
 	if want := `{"count":0,"log":"extended","entries":[]}`; string(b) != want {
 		t.Errorf("empty log: got %s, want %s", b, want)
 	}
+	// No log returned, with the reason.
+	d = &smart.Data{ErrorLogProblem: "SMART READ LOG 0x01: aborted"}
+	b, err = json.Marshal(NewErrorLog(d))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"count":0,"log":"none","entries":[],"unavailable":"SMART READ LOG 0x01: aborted"}`; string(b) != want {
+		t.Errorf("no log: got %s, want %s", b, want)
+	}
 }

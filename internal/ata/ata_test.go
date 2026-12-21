@@ -535,19 +535,23 @@ func TestCollectExtraLogs(t *testing.T) {
 		{LogDirectory, 0}: dir, {LogDevStats, 0}: p0, {LogDevStats, 1}: devstatPage(1, map[int]int64{2: 100}),
 		{LogDevStats, 5}: devstatPage(5, map[int]int64{4: 50}), {LogSeagateFARM, 0}: h, {LogSeagateFARM, 32}: info,
 	}}
-	logs := map[string][]byte{}
-	CollectExtraLogs(g.read, "ST4000DM004-2CV104", "", logs)
-	if len(logs) != 5 || logs[DevStatKey(3)] != nil {
+	logs, failed := map[string][]byte{}, map[string]string{}
+	CollectExtraLogs(g.read, "ST4000DM004-2CV104", "", logs, failed)
+	// Directory, devstat pages 0, 1, 5 and the two FARM pages.
+	if len(logs) != 6 || logs[DevStatKey(3)] != nil || logs[RawLogDirectory] == nil {
 		t.Fatalf("collected %d logs: %v", len(logs), keys(logs))
 	}
 	ds, farm := ParseExtraLogs(logs)
 	if *ds.PowerOnHours != 100 || *ds.HighestTemp != 50 || farm.PowerOnHours != 100 {
 		t.Error("decoded values")
 	}
+	if failed[RawExtErrorLog] != "not in the drive's log directory" {
+		t.Errorf("missing extended log not recorded: %v", failed)
+	}
 
 	// Non-Seagate drives do not get FARM requests.
 	logs = map[string][]byte{}
-	CollectExtraLogs(g.read, "WDC WD120EDBZ", "", logs)
+	CollectExtraLogs(g.read, "WDC WD120EDBZ", "", logs, map[string]string{})
 	if logs[FarmHeaderKey] != nil {
 		t.Error("FARM read on a non-Seagate drive")
 	}
@@ -556,16 +560,23 @@ func TestCollectExtraLogs(t *testing.T) {
 	ext := make([]byte, SectorSize)
 	fixChecksum(ext)
 	g.pages[[2]int{LogExtError, 0}] = ext
-	logs = map[string][]byte{}
-	CollectExtraLogs(g.read, "WDC WD120EDBZ", "", logs)
-	if string(logs[RawExtErrorLog]) != string(ext) {
-		t.Error("extended error log page 0 not read")
+	logs, failed = map[string][]byte{}, map[string]string{}
+	CollectExtraLogs(g.read, "WDC WD120EDBZ", "", logs, failed)
+	if string(logs[RawExtErrorLog]) != string(ext) || failed[RawExtErrorLog] != "" {
+		t.Errorf("extended error log page 0 not read: %v", failed)
 	}
-	// No GPL directory: nothing, no panic.
-	logs = map[string][]byte{}
-	CollectExtraLogs((&fakeGPL{}).read, "ST4000DM004", "", logs)
-	if len(logs) != 0 {
-		t.Error("logs without directory")
+	// Listed but refused: the reason is kept.
+	delete(g.pages, [2]int{LogExtError, 0})
+	logs, failed = map[string][]byte{}, map[string]string{}
+	CollectExtraLogs(g.read, "WDC WD120EDBZ", "", logs, failed)
+	if logs[RawExtErrorLog] != nil || failed[RawExtErrorLog] != "not supported" {
+		t.Errorf("refused extended log: %v", failed)
+	}
+	// No GPL directory: nothing read, the reason kept, no panic.
+	logs, failed = map[string][]byte{}, map[string]string{}
+	CollectExtraLogs((&fakeGPL{}).read, "ST4000DM004", "", logs, failed)
+	if len(logs) != 0 || failed[RawLogDirectory] != "not supported" || failed[RawExtErrorLog] == "" {
+		t.Errorf("logs without directory: %v %v", keys(logs), failed)
 	}
 }
 

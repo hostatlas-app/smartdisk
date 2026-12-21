@@ -68,7 +68,9 @@ type payload struct {
 	DevStats   *smart.DevStats   `json:"device_statistics,omitempty"`
 	Farm       *smart.Farm       `json:"seagate_farm,omitempty"`
 	ReadTest   *ReadTest         `json:"read_test,omitempty"`
-	Raw        map[string]string `json:"raw,omitempty"`      // base64 of the unmodified sectors
+	Raw        map[string]string `json:"raw,omitempty"` // base64 of the unmodified sectors
+	// ReadErrors says, by raw-sector name, why an optional log could not be read.
+	ReadErrors map[string]string `json:"read_errors,omitempty"`
 	Smartctl   json.RawMessage   `json:"smartctl,omitempty"` // smartctl's original output
 }
 
@@ -177,6 +179,7 @@ func BuildPayload(in PayloadInput) ([]byte, error) {
 	if len(s.SmartctlJSON) > 0 && json.Valid(s.SmartctlJSON) {
 		p.Smartctl = s.SmartctlJSON
 	}
+	p.ReadErrors = s.ReadErrors
 	return json.Marshal(p)
 }
 

@@ -20,6 +20,12 @@ type Data struct {
 	Raw map[string][]byte `json:"-"`
 	// SmartctlJSON is smartctl's original output when smartctl was the source.
 	SmartctlJSON []byte `json:"-"`
+	// ReadErrors holds, by raw-sector name, why an optional log could not be
+	// read ("SMART READ LOG 0x01: …"); kept in saved reports.
+	ReadErrors map[string]string `json:"-"`
+	// ErrorLogProblem says why the drive returned no error log ("" when it
+	// returned one, or nothing is known).
+	ErrorLogProblem string `json:"-"`
 	// DevStats and Farm are independent records used to detect reset SMART data.
 	DevStats *DevStats `json:"-"`
 	Farm     *Farm     `json:"-"`
