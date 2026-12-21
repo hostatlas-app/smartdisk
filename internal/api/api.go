@@ -110,25 +110,28 @@ type CrossCheck struct {
 
 // Values are the key figures of a report; absent ones are omitted.
 type Values struct {
-	PowerOnHours        *int64      `json:"power_on_hours,omitempty"`
-	PowerCycles         *int64      `json:"power_cycles,omitempty"`
-	Usage               string      `json:"usage,omitempty"` // "≈ 4.8 h per power-on – …"
-	TemperatureC        *int        `json:"temperature_c,omitempty"`
-	HighestTemperatureC *int64      `json:"highest_temperature_c,omitempty"`
-	LowestTemperatureC  *int64      `json:"lowest_temperature_c,omitempty"`
-	RatedMaxTempC       *int64      `json:"rated_max_temperature_c,omitempty"`
-	Reallocated         *int64      `json:"reallocated,omitempty"`
-	Pending             *int64      `json:"pending,omitempty"`
-	Uncorrectable       *int64      `json:"uncorrectable,omitempty"`
-	CRCErrors           *int64      `json:"crc_errors,omitempty"`
-	MediaErrors         *int64      `json:"media_errors,omitempty"`
-	AvailableSpare      *int        `json:"available_spare,omitempty"`
-	BytesRead           *int64      `json:"bytes_read,omitempty"`
-	BytesWritten        *int64      `json:"bytes_written,omitempty"`
-	Recording           string      `json:"recording,omitempty"` // "SMR" or "CMR"
-	Manufactured        string      `json:"manufactured,omitempty"`
-	CrossCheck          *CrossCheck `json:"cross_check,omitempty"`
-	SelfTestRemaining   *int        `json:"self_test_remaining_percent,omitempty"` // a self-test is running
+	PowerOnHours        *int64 `json:"power_on_hours,omitempty"`
+	PowerCycles         *int64 `json:"power_cycles,omitempty"`
+	Usage               string `json:"usage,omitempty"` // "≈ 4.8 h per power-on – …"
+	TemperatureC        *int   `json:"temperature_c,omitempty"`
+	HighestTemperatureC *int64 `json:"highest_temperature_c,omitempty"`
+	LowestTemperatureC  *int64 `json:"lowest_temperature_c,omitempty"`
+	RatedMaxTempC       *int64 `json:"rated_max_temperature_c,omitempty"`
+	Reallocated         *int64 `json:"reallocated,omitempty"`
+	Pending             *int64 `json:"pending,omitempty"`
+	Uncorrectable       *int64 `json:"uncorrectable,omitempty"`
+	CRCErrors           *int64 `json:"crc_errors,omitempty"`
+	// ReportedUncorrectable is the device statistics' count of errors the
+	// drive reported as uncorrectable (ATA, General Errors).
+	ReportedUncorrectable *int64      `json:"reported_uncorrectable,omitempty"`
+	MediaErrors           *int64      `json:"media_errors,omitempty"`
+	AvailableSpare        *int        `json:"available_spare,omitempty"`
+	BytesRead             *int64      `json:"bytes_read,omitempty"`
+	BytesWritten          *int64      `json:"bytes_written,omitempty"`
+	Recording             string      `json:"recording,omitempty"` // "SMR" or "CMR"
+	Manufactured          string      `json:"manufactured,omitempty"`
+	CrossCheck            *CrossCheck `json:"cross_check,omitempty"`
+	SelfTestRemaining     *int        `json:"self_test_remaining_percent,omitempty"` // a self-test is running
 }
 
 // Attr is one ATA SMART attribute.
@@ -343,6 +346,7 @@ func values(s *smart.Data) Values {
 	}
 	if ds := s.DevStats; ds != nil {
 		v.HighestTemperatureC, v.LowestTemperatureC, v.RatedMaxTempC = ds.HighestTemp, ds.LowestTemp, ds.MaxOperatingTemp
+		v.ReportedUncorrectable = ds.ReportedUncorrectable
 	}
 	for id, dst := range map[int]**int64{5: &v.Reallocated, 197: &v.Pending, 198: &v.Uncorrectable, 199: &v.CRCErrors} {
 		if a := s.Attr(id); a != nil {
