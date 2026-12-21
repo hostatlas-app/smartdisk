@@ -110,25 +110,28 @@ type CrossCheck struct {
 
 // Values are the key figures of a report; absent ones are omitted.
 type Values struct {
-	PowerOnHours        *int64      `json:"power_on_hours,omitempty"`
-	PowerCycles         *int64      `json:"power_cycles,omitempty"`
-	Usage               string      `json:"usage,omitempty"` // "≈ 4.8 h per power-on – …"
-	TemperatureC        *int        `json:"temperature_c,omitempty"`
-	HighestTemperatureC *int64      `json:"highest_temperature_c,omitempty"`
-	LowestTemperatureC  *int64      `json:"lowest_temperature_c,omitempty"`
-	RatedMaxTempC       *int64      `json:"rated_max_temperature_c,omitempty"`
-	Reallocated         *int64      `json:"reallocated,omitempty"`
-	Pending             *int64      `json:"pending,omitempty"`
-	Uncorrectable       *int64      `json:"uncorrectable,omitempty"`
-	CRCErrors           *int64      `json:"crc_errors,omitempty"`
-	MediaErrors         *int64      `json:"media_errors,omitempty"`
-	AvailableSpare      *int        `json:"available_spare,omitempty"`
-	BytesRead           *int64      `json:"bytes_read,omitempty"`
-	BytesWritten        *int64      `json:"bytes_written,omitempty"`
-	Recording           string      `json:"recording,omitempty"` // "SMR" or "CMR"
-	Manufactured        string      `json:"manufactured,omitempty"`
-	CrossCheck          *CrossCheck `json:"cross_check,omitempty"`
-	SelfTestRemaining   *int        `json:"self_test_remaining_percent,omitempty"` // a self-test is running
+	PowerOnHours        *int64 `json:"power_on_hours,omitempty"`
+	PowerCycles         *int64 `json:"power_cycles,omitempty"`
+	Usage               string `json:"usage,omitempty"` // "≈ 4.8 h per power-on – …"
+	TemperatureC        *int   `json:"temperature_c,omitempty"`
+	HighestTemperatureC *int64 `json:"highest_temperature_c,omitempty"`
+	LowestTemperatureC  *int64 `json:"lowest_temperature_c,omitempty"`
+	RatedMaxTempC       *int64 `json:"rated_max_temperature_c,omitempty"`
+	Reallocated         *int64 `json:"reallocated,omitempty"`
+	Pending             *int64 `json:"pending,omitempty"`
+	Uncorrectable       *int64 `json:"uncorrectable,omitempty"`
+	CRCErrors           *int64 `json:"crc_errors,omitempty"`
+	// ReportedUncorrectable is the device statistics' count of errors the
+	// drive reported as uncorrectable (ATA, General Errors).
+	ReportedUncorrectable *int64      `json:"reported_uncorrectable,omitempty"`
+	MediaErrors           *int64      `json:"media_errors,omitempty"`
+	AvailableSpare        *int        `json:"available_spare,omitempty"`
+	BytesRead             *int64      `json:"bytes_read,omitempty"`
+	BytesWritten          *int64      `json:"bytes_written,omitempty"`
+	Recording             string      `json:"recording,omitempty"` // "SMR" or "CMR"
+	Manufactured          string      `json:"manufactured,omitempty"`
+	CrossCheck            *CrossCheck `json:"cross_check,omitempty"`
+	SelfTestRemaining     *int        `json:"self_test_remaining_percent,omitempty"` // a self-test is running
 }
 
 // Attr is one ATA SMART attribute.
@@ -156,7 +159,8 @@ type SelfTest struct {
 // ErrorLog is what the drive recorded about commands that failed.
 type ErrorLog struct {
 	// Count is the drive's error count since manufacture; Entries are the
-	// ones it still holds, newest first (the summary log keeps five).
+	// ones it still holds, newest first (the summary log keeps five). Count
+	// 0 without entries: the drive returned an empty log.
 	Count   int        `json:"count"`
 	Log     string     `json:"log"` // "extended" (0x03) or "summary" (0x01)
 	Entries []ATAError `json:"entries"`
@@ -185,14 +189,17 @@ type LoggedCommand struct {
 	PowerupMilliseconds int64  `json:"powerup_milliseconds"`
 }
 
-// NewErrorLog converts the drive's error log; nil when it holds nothing.
+// NewErrorLog converts the drive's error log; nil when the drive returned
+// none. An empty log (count 0, no entries) is reported: the drive has
+// logged no failed command.
 func NewErrorLog(s *smart.Data) *ErrorLog {
 	count, entries := s.ErrorLogCount(), s.ErrorLogEntries()
-	if count == 0 && len(entries) == 0 {
+	if count == 0 && len(entries) == 0 && !s.ErrorLogRead() {
 		return nil
 	}
 	l := &ErrorLog{Count: count, Log: "summary", Entries: []ATAError{}}
-	if len(s.AtaSmartErrorLog.Extended.Table) > 0 || (len(entries) == 0 && s.AtaSmartErrorLog.Extended.Count > 0) {
+	ext := s.AtaSmartErrorLog.Extended
+	if len(ext.Table) > 0 || (len(entries) == 0 && (ext.Count > 0 || (count == 0 && ext.Read()))) {
 		l.Log = "extended"
 	}
 	for _, e := range entries {
@@ -339,6 +346,7 @@ func values(s *smart.Data) Values {
 	}
 	if ds := s.DevStats; ds != nil {
 		v.HighestTemperatureC, v.LowestTemperatureC, v.RatedMaxTempC = ds.HighestTemp, ds.LowestTemp, ds.MaxOperatingTemp
+		v.ReportedUncorrectable = ds.ReportedUncorrectable
 	}
 	for id, dst := range map[int]**int64{5: &v.Reallocated, 197: &v.Pending, 198: &v.Uncorrectable, 199: &v.CRCErrors} {
 		if a := s.Attr(id); a != nil {

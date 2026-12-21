@@ -180,9 +180,14 @@ type ErrorLog struct {
 // ErrorTable is one error log: Count is the drive's total error count (all
 // errors since manufacture), Table the entries it still holds, newest first.
 type ErrorTable struct {
-	Count int          `json:"count"`
-	Table []ErrorEntry `json:"table,omitempty"`
+	Revision int          `json:"revision,omitempty"` // the log's version; > 0: the drive returned the log
+	Count    int          `json:"count"`
+	Table    []ErrorEntry `json:"table,omitempty"`
 }
+
+// Read reports whether the drive returned this log (smartctl writes its
+// revision; our decoder sets it from the log's version byte).
+func (t ErrorTable) Read() bool { return t.Revision > 0 }
 
 // ErrorEntry is one logged error: the registers the failing command
 // completed with and up to five commands before it, the failing one last.
@@ -362,6 +367,12 @@ func (d *Data) ErrorLogCount() int {
 		return c
 	}
 	return d.AtaSmartErrorLog.Summary.Count
+}
+
+// ErrorLogRead reports whether the drive returned an error log at all – an
+// empty one included, which is not the same as no log.
+func (d *Data) ErrorLogRead() bool {
+	return d != nil && (d.AtaSmartErrorLog.Summary.Read() || d.AtaSmartErrorLog.Extended.Read())
 }
 
 // ErrorLogEntries are the logged errors, newest first: those of the

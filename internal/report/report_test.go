@@ -239,6 +239,26 @@ func TestErrorLogTable(t *testing.T) {
 	}
 }
 
+func TestEmptyErrorLog(t *testing.T) {
+	d := &smart.Data{DevStats: &smart.DevStats{ReportedUncorrectable: new(int64(119))}}
+	d.AtaSmartErrorLog.Summary.Revision = 1
+	got := render(func(p Printer) { p.EmptyErrorLog(d) })
+	for _, want := range []string{
+		"ATA error log – empty, the drive has logged no failed command",
+		"The 119 uncorrectable errors in the device statistics are only counted there",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
+		}
+	}
+	d = &smart.Data{}
+	d.AtaSmartErrorLog.Summary = smart.ErrorTable{Revision: 1, Count: 4}
+	got = render(func(p Printer) { p.EmptyErrorLog(d) })
+	if want := "4 errors since manufacture, none still logged"; !strings.Contains(got, want) || strings.Contains(got, "device statistics") {
+		t.Errorf("count without entries:\n%s", got)
+	}
+}
+
 func TestErrorLogTableWithoutLBA(t *testing.T) {
 	d := &smart.Data{}
 	d.AtaSmartErrorLog.Summary = smart.ErrorTable{Count: 1, Table: []smart.ErrorEntry{{

@@ -75,6 +75,7 @@
     "pending": 0,
     "uncorrectable": 0,
     "crc_errors": 0,
+    "reported_uncorrectable": 0,
     "bytes_read": 334277578752,
     "bytes_written": 13123861090304,
     "cross_check": {
@@ -298,5 +299,10 @@
       "passed": true,
       "lifetime_hours": 4505
     }
-  ]
+  ],
+  "error_log": {
+    "count": 0,
+    "log": "summary",
+    "entries": []
+  }
 }

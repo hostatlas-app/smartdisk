@@ -150,6 +150,9 @@ func (p Printer) Report(in Input) health.Result {
 	if len(s.ErrorLogEntries()) > 0 {
 		p.Blank()
 		p.ErrorLogTable(s)
+	} else if s.ErrorLogRead() {
+		p.Blank()
+		p.EmptyErrorLog(s)
 	}
 	p.Blank()
 	return h
@@ -378,6 +381,22 @@ func (p Printer) AttrTable(s *smart.Data) {
 
 // ErrorLogShown is how many logged errors the report lists; --json has all.
 const ErrorLogShown = 10
+
+// EmptyErrorLog says that the drive returned an error log without entries –
+// and, when the device statistics count uncorrectable errors, that the drive
+// keeps no details about them.
+func (p Printer) EmptyErrorLog(s *smart.Data) {
+	line := "ATA error log – empty, the drive has logged no failed command"
+	if c := s.ErrorLogCount(); c > 0 {
+		line = fmt.Sprintf("ATA error log – %s errors since manufacture, none still logged", term.Thousands(int64(c)))
+	}
+	fmt.Fprintln(p.W, p.Paint(term.Bold, "  "+line))
+	if ds := s.DevStats; ds != nil && ds.ReportedUncorrectable != nil && *ds.ReportedUncorrectable > 0 {
+		fmt.Fprintln(p.W, p.Paint(term.Dim, fmt.Sprintf("     The %s uncorrectable errors in the device statistics are only counted there –",
+			term.Thousands(*ds.ReportedUncorrectable))))
+		fmt.Fprintln(p.W, p.Paint(term.Dim, "     the drive keeps no details about them (when, where, which command)."))
+	}
+}
 
 // ErrorLogTable lists the drive's newest logged errors: when, what went
 // wrong, where, and the command that failed.
