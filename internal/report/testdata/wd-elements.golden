@@ -42,3 +42,5 @@
   ●  C6  Offline_Uncorrectable          100   100      0  0
      C7  UDMA_CRC_Error_Count           200   200      0  0
 
+  ATA error log – empty, the drive has logged no failed command
+

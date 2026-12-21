@@ -256,4 +256,15 @@ func TestNewErrorLog(t *testing.T) {
 	if l := NewErrorLog(d); l == nil || l.Count != 3 || len(l.Entries) != 0 {
 		t.Errorf("count only: %+v", l)
 	}
+	// An empty log the drive returned is reported as empty, not left out.
+	d = &smart.Data{}
+	d.AtaSmartErrorLog.Summary.Revision = 1
+	d.AtaSmartErrorLog.Extended.Revision = 1
+	b, err = json.Marshal(NewErrorLog(d))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"count":0,"log":"extended","entries":[]}`; string(b) != want {
+		t.Errorf("empty log: got %s, want %s", b, want)
+	}
 }

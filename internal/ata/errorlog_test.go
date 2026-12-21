@@ -73,16 +73,29 @@ func TestSummaryErrorLogEmptyOrInvalid(t *testing.T) {
 	empty := make([]byte, SectorSize)
 	empty[0] = 1
 	fixChecksum(empty)
-	if got := ParseSummaryErrorLog(empty); got.Count != 0 || got.Table != nil {
+	// An empty log is still a log the drive returned.
+	if got := ParseSummaryErrorLog(empty); got.Count != 0 || got.Table != nil || !got.Read() {
 		t.Errorf("empty log: %+v", got)
+	}
+	// Some drives leave the version byte 0; a valid checksum still counts.
+	empty[0] = 0
+	fixChecksum(empty)
+	if got := ParseSummaryErrorLog(empty); !got.Read() {
+		t.Errorf("empty log without version: %+v", got)
 	}
 	bad := summaryErrorLog(5, 1, 100, 1)
 	bad[511]++
-	if got := ParseSummaryErrorLog(bad); got.Count != 0 || got.Table != nil {
+	if got := ParseSummaryErrorLog(bad); got.Count != 0 || got.Table != nil || got.Read() {
 		t.Errorf("bad checksum: %+v", got)
 	}
-	if got := ParseSummaryErrorLog(nil); got.Table != nil {
+	if got := ParseSummaryErrorLog(nil); got.Table != nil || got.Read() {
 		t.Errorf("nil: %+v", got)
+	}
+	ext := make([]byte, SectorSize)
+	ext[0] = 1
+	fixChecksum(ext)
+	if got := ParseExtErrorLog(ext); got.Count != 0 || got.Table != nil || !got.Read() {
+		t.Errorf("empty extended log: %+v", got)
 	}
 }
 

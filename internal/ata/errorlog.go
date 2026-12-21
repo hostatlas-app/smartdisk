@@ -43,7 +43,7 @@ func ParseSummaryErrorLog(b []byte) smart.ErrorTable {
 	if !ChecksumOK(b) {
 		return smart.ErrorTable{}
 	}
-	t := smart.ErrorTable{Count: int(binary.LittleEndian.Uint16(b[452:]))}
+	t := smart.ErrorTable{Revision: max(int(b[0]), 1), Count: int(binary.LittleEndian.Uint16(b[452:]))}
 	newest := int(b[1]) // 1…5, 0: empty
 	if newest < 1 || newest > summaryEntries {
 		return t
@@ -87,7 +87,7 @@ func ParseExtErrorLog(b []byte) smart.ErrorTable {
 	if len(b) < SectorSize || !ChecksumOK(b[:SectorSize]) {
 		return smart.ErrorTable{}
 	}
-	t := smart.ErrorTable{Count: int(binary.LittleEndian.Uint16(b[500:]))}
+	t := smart.ErrorTable{Revision: max(int(b[0]), 1), Count: int(binary.LittleEndian.Uint16(b[500:]))}
 	type slot struct {
 		index int // 1-based position across all pages
 		e     []byte

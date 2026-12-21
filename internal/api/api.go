@@ -156,7 +156,8 @@ type SelfTest struct {
 // ErrorLog is what the drive recorded about commands that failed.
 type ErrorLog struct {
 	// Count is the drive's error count since manufacture; Entries are the
-	// ones it still holds, newest first (the summary log keeps five).
+	// ones it still holds, newest first (the summary log keeps five). Count
+	// 0 without entries: the drive returned an empty log.
 	Count   int        `json:"count"`
 	Log     string     `json:"log"` // "extended" (0x03) or "summary" (0x01)
 	Entries []ATAError `json:"entries"`
@@ -185,14 +186,17 @@ type LoggedCommand struct {
 	PowerupMilliseconds int64  `json:"powerup_milliseconds"`
 }
 
-// NewErrorLog converts the drive's error log; nil when it holds nothing.
+// NewErrorLog converts the drive's error log; nil when the drive returned
+// none. An empty log (count 0, no entries) is reported: the drive has
+// logged no failed command.
 func NewErrorLog(s *smart.Data) *ErrorLog {
 	count, entries := s.ErrorLogCount(), s.ErrorLogEntries()
-	if count == 0 && len(entries) == 0 {
+	if count == 0 && len(entries) == 0 && !s.ErrorLogRead() {
 		return nil
 	}
 	l := &ErrorLog{Count: count, Log: "summary", Entries: []ATAError{}}
-	if len(s.AtaSmartErrorLog.Extended.Table) > 0 || (len(entries) == 0 && s.AtaSmartErrorLog.Extended.Count > 0) {
+	ext := s.AtaSmartErrorLog.Extended
+	if len(ext.Table) > 0 || (len(entries) == 0 && (ext.Count > 0 || (count == 0 && ext.Read()))) {
 		l.Log = "extended"
 	}
 	for _, e := range entries {

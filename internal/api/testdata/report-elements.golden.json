@@ -298,5 +298,10 @@
       "passed": true,
       "lifetime_hours": 4505
     }
-  ]
+  ],
+  "error_log": {
+    "count": 0,
+    "log": "summary",
+    "entries": []
+  }
 }
