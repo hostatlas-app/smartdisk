@@ -21,6 +21,7 @@ import (
 	"github.com/hostatlas-app/smartdisk/internal/ata"
 	"github.com/hostatlas-app/smartdisk/internal/disk"
 	"github.com/hostatlas-app/smartdisk/internal/drivedb"
+	"github.com/hostatlas-app/smartdisk/internal/smart"
 )
 
 // Transport is the USB access a SAT device needs.
@@ -217,29 +218,106 @@ func (d *Device) Command(cdb, data []byte, timeout time.Duration) error {
 	}
 }
 
+// senseLen is the REQUEST SENSE allocation: room for descriptor sense data
+// with an ATA Status Return descriptor (8 + 14 bytes).
+const senseLen = 32
+
 // Sense fetches REQUEST SENSE after a failed command ("" if unavailable).
 func (d *Device) Sense() string {
-	buf := make([]byte, 18)
-	if err := d.Command([]byte{0x03, 0, 0, 0, 18, 0}, buf, controlTimeout); err != nil {
+	buf := make([]byte, senseLen)
+	// Most adapters send 18 bytes of fixed-format sense data: less than
+	// asked for is normal here, the unsent rest stays zero.
+	if err := d.Command([]byte{0x03, 0, 0, 0, senseLen, 0}, buf, controlTimeout); err != nil && !errors.Is(err, ErrShortData) {
 		return ""
 	}
 	return FormatSense(buf)
 }
 
-// FormatSense renders sense key / ASC / ASCQ of fixed or descriptor sense data.
+// FormatSense renders sense key / ASC / ASCQ of fixed or descriptor sense
+// data, followed by the drive's ATA status and error registers when the
+// adapter passed them on (SAT: ATA Status Return descriptor, or fixed
+// format with ASC/ASCQ 00/1D).
 func FormatSense(b []byte) string {
-	if len(b) < 4 {
+	key, asc, ascq, ok := SenseCodes(b)
+	if !ok {
 		return ""
+	}
+	s := fmt.Sprintf("Sense %X/%02X/%02X", key, asc, ascq)
+	if status, errReg, ok := ATARegisters(b); ok {
+		s += ", " + describeATA(status, errReg)
+	}
+	return s
+}
+
+// SenseCodes returns sense key, ASC and ASCQ of fixed or descriptor sense
+// data.
+func SenseCodes(b []byte) (key, asc, ascq byte, ok bool) {
+	if len(b) < 4 {
+		return 0, 0, 0, false
 	}
 	switch b[0] & 0x7f {
 	case 0x72, 0x73: // descriptor format
-		return fmt.Sprintf("Sense %X/%02X/%02X", b[1]&0xf, b[2], b[3])
+		return b[1] & 0xf, b[2], b[3], true
 	case 0x70, 0x71: // fixed format
 		if len(b) >= 14 {
-			return fmt.Sprintf("Sense %X/%02X/%02X", b[2]&0xf, b[12], b[13])
+			return b[2] & 0xf, b[12], b[13], true
 		}
 	}
-	return ""
+	return 0, 0, 0, false
+}
+
+// PassThroughInfo reports the "ATA pass-through information available"
+// sense (key NO SENSE or RECOVERED ERROR, 00/1D) of a command that worked:
+// some bridges send it every time. With the drive's registers attached and
+// their ERR bit set, the command failed after all.
+func PassThroughInfo(b []byte) bool {
+	key, asc, ascq, ok := SenseCodes(b)
+	if !ok || key > 1 || asc != 0 || ascq != 0x1d {
+		return false
+	}
+	status, _, regs := ATARegisters(b)
+	return !regs || status&0x01 == 0
+}
+
+// ATARegisters extracts the drive's ATA status and error registers from
+// sense data: the ATA Status Return descriptor (code 09h) of descriptor
+// format, or the INFORMATION field of fixed format with ASC/ASCQ 00/1D
+// "ATA pass-through information available" (SAT-3).
+func ATARegisters(b []byte) (status, errReg byte, ok bool) {
+	if len(b) < 8 {
+		return 0, 0, false
+	}
+	switch b[0] & 0x7f {
+	case 0x72, 0x73:
+		end := min(8+int(b[7]), len(b))
+		for i := 8; i+1 < end; i += 2 + int(b[i+1]) {
+			if b[i] == 0x09 && b[i+1] >= 0x0c && i+13 < end {
+				return b[i+13], b[i+3], true
+			}
+		}
+	case 0x70, 0x71:
+		if len(b) >= 14 && b[12] == 0x00 && b[13] == 0x1d {
+			return b[4], b[3], true
+		}
+	}
+	return 0, 0, false
+}
+
+// describeATA words the registers: "ATA status 51 error 04: command
+// aborted (ABRT)". The error register only counts when the status
+// register's ERR bit is set.
+func describeATA(status, errReg byte) string {
+	s := fmt.Sprintf("ATA status %02X error %02X", status, errReg)
+	if status&0x01 == 0 {
+		return s + ": no error bit set"
+	}
+	switch kind := (smart.ErrorRegisters{Error: int(errReg)}).Kind(); {
+	case errReg == 0x04:
+		return s + ": command aborted (ABRT)"
+	case kind != "":
+		return s + ": " + kind
+	}
+	return s
 }
 
 // withSense adds the sense data to a rejected command.

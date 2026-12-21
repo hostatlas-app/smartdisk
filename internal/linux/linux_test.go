@@ -506,6 +506,8 @@ func TestSGResult(t *testing.T) {
 		{SGResult{Status: 2, DriverStatus: 0x08, Sense: fixed(5, 0x24, 0)}, "Sense 5/24/00"},
 		{SGResult{Status: 2, Sense: []byte{0x72, 0, 0, 0x1D}}, ""},
 		{SGResult{Status: 2, Sense: fixed(1, 0, 0x1D)}, ""},
+		// 00/1D with the drive's ERR bit set: the command failed
+		{SGResult{Status: 2, Sense: []byte{0x70, 0, 0x00, 0x04, 0x51, 0, 0, 10, 0, 0, 0, 0, 0x00, 0x1D}}, "error 04: command aborted (ABRT)"},
 		{SGResult{Status: 2}, "rejected"},
 		{SGResult{Status: 0x18}, "SCSI status 0x18"},
 		{SGResult{HostStatus: 1}, "no connection"},
