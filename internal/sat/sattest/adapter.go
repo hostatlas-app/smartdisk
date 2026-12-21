@@ -261,6 +261,11 @@ func (a *Adapter) execute(cdb []byte) ([]byte, error) {
 			if b, ok := a.Sectors[ata.DevStatKey(page)]; ok {
 				return b, nil
 			}
+		case ata.LogExtError:
+			count := int(cdb[5])<<8 | int(cdb[6])
+			if b, ok := a.Sectors[ata.RawExtErrorLog]; ok && page == 0 {
+				return b[:min(len(b), count*ata.SectorSize)], nil
+			}
 		}
 	}
 	return nil, errUnsupported

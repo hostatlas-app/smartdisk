@@ -148,7 +148,7 @@ func TestSelfTestErrorLogTemperature(t *testing.T) {
 
 	d = hdd()
 	d.AtaSmartErrorLog.Summary.Count = 3
-	if r := Evaluate(d); !has(r.Hints, "3 entries in the ATA error log") {
+	if r := Evaluate(d); !has(r.Hints, "3 errors in the drive's ATA error log") {
 		t.Error("error log hint")
 	}
 

@@ -101,7 +101,7 @@ func Evaluate(d *smart.Data) Result {
 		}
 	}
 	if c := d.ErrorLogCount(); c > 0 {
-		r.hint("%s entries in the ATA error log", th(int64(c)))
+		r.hint("%s errors in the drive's ATA error log", th(int64(c)))
 	}
 	if d.Temperature != nil {
 		t := d.Temperature.Current

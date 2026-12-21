@@ -9,6 +9,8 @@
 // (Device Statistics, Seagate FARM) are kept in separate, non-JSON fields.
 package smart
 
+import "strings"
+
 // Data is everything smartdisk knows about one drive's health.
 type Data struct {
 	// Source names where the data came from ("macOS IOKit", "smartctl", …).
@@ -168,15 +170,77 @@ type PollingMinutes struct {
 	Extended int `json:"extended"`
 }
 
-// ErrorLog holds the number of logged ATA errors.
+// ErrorLog holds the ATA error logs: the SMART summary log (0x01) and the
+// extended comprehensive log (0x03), in smartctl's JSON layout.
 type ErrorLog struct {
-	Summary  Count `json:"summary"`
-	Extended Count `json:"extended"`
+	Summary  ErrorTable `json:"summary"`
+	Extended ErrorTable `json:"extended"`
 }
 
-// Count is a {"count": …} object.
-type Count struct {
-	Count int `json:"count"`
+// ErrorTable is one error log: Count is the drive's total error count (all
+// errors since manufacture), Table the entries it still holds, newest first.
+type ErrorTable struct {
+	Count int          `json:"count"`
+	Table []ErrorEntry `json:"table,omitempty"`
+}
+
+// ErrorEntry is one logged error: the registers the failing command
+// completed with and up to five commands before it, the failing one last.
+type ErrorEntry struct {
+	ErrorNumber         int            `json:"error_number"`
+	LifetimeHours       int64          `json:"lifetime_hours"`
+	CompletionRegisters ErrorRegisters `json:"completion_registers"`
+	ErrorDescription    string         `json:"error_description"`
+	PreviousCommands    []ErrorCommand `json:"previous_commands"`
+}
+
+// ErrorRegisters are the registers an erroneous command completed with.
+type ErrorRegisters struct {
+	Error  int   `json:"error"`
+	Status int   `json:"status"`
+	Count  int   `json:"count"`
+	LBA    int64 `json:"lba"`
+	Device int   `json:"device"`
+}
+
+// errorBits name the error register's bits (ACS: ICRC, UNC, IDNF, ABRT …).
+var errorBits = []struct {
+	bit  int
+	name string
+}{
+	{0x80, "ICRC"}, {0x40, "UNC"}, {0x20, "MC"}, {0x10, "IDNF"}, {0x08, "MCR"}, {0x04, "ABRT"}, {0x02, "NM"}, {0x01, "AMNF"},
+}
+
+// Kind names the error register's set bits ("UNC", "UNC, IDNF"); "" if none.
+func (r ErrorRegisters) Kind() string {
+	var names []string
+	for _, b := range errorBits {
+		if r.Error&b.bit != 0 {
+			names = append(names, b.name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+// HasLBA reports whether the LBA register holds the failing address: for
+// unreadable (UNC) and not-found (IDNF) sectors.
+func (r ErrorRegisters) HasLBA() bool { return r.Error&0x50 != 0 }
+
+// ErrorCommand is a command in an error log entry, oldest first.
+type ErrorCommand struct {
+	Registers           CommandRegisters `json:"registers"`
+	PowerupMilliseconds int64            `json:"powerup_milliseconds"`
+	CommandName         string           `json:"command_name"`
+}
+
+// CommandRegisters are the registers a logged command was issued with.
+type CommandRegisters struct {
+	Command       int   `json:"command"`
+	Features      int   `json:"features"`
+	Count         int   `json:"count"`
+	LBA           int64 `json:"lba"`
+	Device        int   `json:"device"`
+	DeviceControl int   `json:"device_control"`
 }
 
 // SelfTestLog is the self-test history (newest entry first).
@@ -298,6 +362,18 @@ func (d *Data) ErrorLogCount() int {
 		return c
 	}
 	return d.AtaSmartErrorLog.Summary.Count
+}
+
+// ErrorLogEntries are the logged errors, newest first: those of the
+// extended log when it holds any (it keeps more), else the summary log's.
+func (d *Data) ErrorLogEntries() []ErrorEntry {
+	if d == nil {
+		return nil
+	}
+	if t := d.AtaSmartErrorLog.Extended.Table; len(t) > 0 {
+		return t
+	}
+	return d.AtaSmartErrorLog.Summary.Table
 }
 
 // BlockSize is the logical block size (512 if unknown).
