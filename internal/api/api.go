@@ -162,8 +162,11 @@ type ErrorLog struct {
 	// ones it still holds, newest first (the summary log keeps five). Count
 	// 0 without entries: the drive returned an empty log.
 	Count   int        `json:"count"`
-	Log     string     `json:"log"` // "extended" (0x03) or "summary" (0x01)
+	Log     string     `json:"log"` // "extended" (0x03), "summary" (0x01) or "none"
 	Entries []ATAError `json:"entries"`
+	// Unavailable says why the drive returned no error log (Log "none"):
+	// "SMART READ LOG 0x01: …; READ LOG EXT 0x03: …".
+	Unavailable string `json:"unavailable,omitempty"`
 }
 
 // ATAError is one logged error: the registers the failing command ended
@@ -195,7 +198,10 @@ type LoggedCommand struct {
 func NewErrorLog(s *smart.Data) *ErrorLog {
 	count, entries := s.ErrorLogCount(), s.ErrorLogEntries()
 	if count == 0 && len(entries) == 0 && !s.ErrorLogRead() {
-		return nil
+		if s == nil || s.ErrorLogProblem == "" {
+			return nil
+		}
+		return &ErrorLog{Log: "none", Entries: []ATAError{}, Unavailable: s.ErrorLogProblem}
 	}
 	l := &ErrorLog{Count: count, Log: "summary", Entries: []ATAError{}}
 	ext := s.AtaSmartErrorLog.Extended

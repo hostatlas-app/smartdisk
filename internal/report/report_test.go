@@ -259,6 +259,25 @@ func TestEmptyErrorLog(t *testing.T) {
 	}
 }
 
+func TestErrorLogNotReturned(t *testing.T) {
+	d := &smart.Data{DevStats: &smart.DevStats{ReportedUncorrectable: new(int64(119))},
+		ErrorLogProblem: "SMART READ LOG 0x01: aborted; READ LOG EXT 0x03: not in the drive's log directory"}
+	got := render(func(p Printer) { p.EmptyErrorLog(d) })
+	for _, want := range []string{
+		"ATA error log – not returned by the drive or the USB adapter",
+		"SMART READ LOG 0x01: aborted",
+		"READ LOG EXT 0x03: not in the drive's log directory",
+		"Without the log there are no details about the 119 uncorrectable errors",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "only counted there") {
+		t.Errorf("claims the drive keeps no details:\n%s", got)
+	}
+}
+
 func TestErrorLogTableWithoutLBA(t *testing.T) {
 	d := &smart.Data{}
 	d.AtaSmartErrorLog.Summary = smart.ErrorTable{Count: 1, Table: []smart.ErrorEntry{{

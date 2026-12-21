@@ -6,6 +6,7 @@ package ata
 import (
 	"encoding/binary"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/hostatlas-app/smartdisk/internal/drivedb"
@@ -21,6 +22,16 @@ type Sectors struct {
 	ErrorLog    []byte
 	// Logs holds the extra cross-check logs (see CollectExtraLogs).
 	Logs map[string][]byte
+	// Failed says, by raw-sector name, why an optional read failed.
+	Failed map[string]string
+}
+
+// Fail records why the optional read of name failed.
+func (s *Sectors) Fail(name, why string) {
+	if s.Failed == nil {
+		s.Failed = map[string]string{}
+	}
+	s.Failed[name] = why
 }
 
 // Raw-sector names used in smart.Data.Raw and in cloud uploads.
@@ -30,6 +41,8 @@ const (
 	RawThresholds  = "ata_smart_thresholds"
 	RawSelfTestLog = "ata_selftest_log"
 	RawErrorLog    = "ata_error_log"
+	// RawLogDirectory is the GPL log directory: which logs the drive keeps.
+	RawLogDirectory = "ata_log_directory"
 )
 
 var selfTestTypes = map[byte]string{
@@ -92,7 +105,32 @@ func Decode(s Sectors, db *drivedb.DB) (*smart.Data, error) {
 	}
 	d.AtaSmartErrorLog.Summary = ParseSummaryErrorLog(s.ErrorLog)
 	d.AtaSmartErrorLog.Extended = ParseExtErrorLog(s.Logs[RawExtErrorLog])
+	if len(s.Failed) > 0 {
+		d.ReadErrors = maps.Clone(s.Failed)
+	}
+	d.ErrorLogProblem = errorLogProblem(d, s)
 	return d, nil
+}
+
+// errorLogProblem explains a missing error log: which reads failed and how.
+func errorLogProblem(d *smart.Data, s Sectors) string {
+	if d.ErrorLogRead() {
+		return ""
+	}
+	var why []string
+	switch {
+	case s.Failed[RawErrorLog] != "":
+		why = append(why, "SMART READ LOG 0x01: "+s.Failed[RawErrorLog])
+	case s.ErrorLog != nil:
+		why = append(why, "SMART READ LOG 0x01: the sector's checksum is wrong")
+	}
+	switch {
+	case s.Failed[RawExtErrorLog] != "":
+		why = append(why, "READ LOG EXT 0x03: "+s.Failed[RawExtErrorLog])
+	case s.Logs[RawExtErrorLog] != nil:
+		why = append(why, "READ LOG EXT 0x03: the sector's checksum is wrong")
+	}
+	return strings.Join(why, "; ")
 }
 
 // decodeAttributes fills the attribute table and the values derived from it.

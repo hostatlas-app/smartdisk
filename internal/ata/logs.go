@@ -11,6 +11,7 @@ package ata
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -204,11 +205,20 @@ type GPLReader func(addr byte, page uint16, count int) ([]byte, error)
 // CollectExtraLogs reads Device Statistics, the extended error log and, for
 // Seagate drives, FARM through a GPL reader into logs. Failures are silent: these logs are
 // optional and many bridges or drives do not support them.
-func CollectExtraLogs(read GPLReader, model, family string, logs map[string][]byte) {
+//
+// Why a read failed goes to failed (by raw-sector name), so a saved report
+// shows it; the directory itself is kept as RawLogDirectory.
+func CollectExtraLogs(read GPLReader, model, family string, logs map[string][]byte, failed map[string]string) {
 	dir, err := read(LogDirectory, 0, 1) // GPL directory: word N = pages of log N
 	if err != nil || len(dir) < SectorSize {
+		if err == nil {
+			err = errors.New("short read")
+		}
+		failed[RawLogDirectory] = err.Error()
+		failed[RawExtErrorLog] = "the log directory could not be read"
 		return
 	}
+	logs[RawLogDirectory] = dir
 	pagesOf := func(log int) int { return int(binary.LittleEndian.Uint16(dir[log*2:])) }
 
 	if n := pagesOf(LogDevStats); n > 0 {
@@ -230,7 +240,13 @@ func CollectExtraLogs(read GPLReader, model, family string, logs map[string][]by
 			logs[RawExtErrorLog] = b
 		} else if b, err := read(LogExtError, 0, 1); err == nil && len(b) >= SectorSize {
 			logs[RawExtErrorLog] = b
+		} else if err != nil {
+			failed[RawExtErrorLog] = err.Error()
+		} else {
+			failed[RawExtErrorLog] = "short read"
 		}
+	} else {
+		failed[RawExtErrorLog] = "not in the drive's log directory"
 	}
 	if n := pagesOf(LogSeagateFARM); n >= 6 && IsSeagate(model, family) {
 		perPage := uint16(n / 6) //nolint:gosec // G115: n comes from a uint16 directory word; FARM has six pages of equal size

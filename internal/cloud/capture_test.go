@@ -75,6 +75,29 @@ func TestCaptureOfAnATADrive(t *testing.T) {
 	}
 }
 
+// A drive that returned no error log: the saved report keeps why, so
+// opening it again explains the missing log the same way.
+func TestCaptureKeepsReadErrors(t *testing.T) {
+	raw := sattest.ElementsSectors(t)
+	sec := ata.Sectors{Identify: raw[ata.RawIdentify], SmartData: raw[ata.RawSmartData], Thresholds: raw[ata.RawThresholds],
+		Logs: map[string][]byte{}}
+	sec.Fail(ata.RawErrorLog, "sat: ATA command aborted")
+	sec.Fail(ata.RawExtErrorLog, "not in the drive's log directory")
+	s, err := ata.Decode(sec, drivedb.New(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "SMART READ LOG 0x01: sat: ATA command aborted; READ LOG EXT 0x03: not in the drive's log directory"
+	if s.ErrorLogProblem != want {
+		t.Fatalf("problem %q", s.ErrorLogProblem)
+	}
+	d := &disk.Disk{ID: "disk12", Model: "Elements 25A3", Protocol: "USB", Size: 12000105070592, BlockSize: 512}
+	c := roundTrip(t, d, s, nil)
+	if c.Data.ErrorLogProblem != want || !reflect.DeepEqual(c.Data.ReadErrors, s.ReadErrors) {
+		t.Errorf("after reading back: %q %v", c.Data.ErrorLogProblem, c.Data.ReadErrors)
+	}
+}
+
 func TestCaptureOfAnNVMeDrive(t *testing.T) {
 	s, err := nvme.Decode(sattest.NVMeBuffers())
 	if err != nil {
