@@ -339,6 +339,63 @@ func TestFormatSense(t *testing.T) {
 	}
 }
 
+// ataStatusSense is descriptor-format sense data with an ATA Status Return
+// descriptor: ABORTED COMMAND, status 51h (DRDY, DSC, ERR), error 04h.
+func ataStatusSense(status, errReg byte) []byte {
+	return []byte{
+		0x72, 0x0B, 0x00, 0x00, 0, 0, 0, 14,
+		0x09, 0x0C, 0x00, errReg, 0, 0, 0, 0, 0, 0, 0, 0, 0x40, status,
+	}
+}
+
+func TestFormatSenseATARegisters(t *testing.T) {
+	const abrt = "ATA status 51 error 04: command aborted (ABRT)"
+	cases := []struct {
+		name, want string
+		sense      []byte
+	}{
+		{"descriptor ABRT", "Sense B/00/00, " + abrt, ataStatusSense(0x51, 0x04)},
+		{"descriptor UNC", "Sense B/00/00, ATA status 51 error 40: UNC", ataStatusSense(0x51, 0x40)},
+		{"no ERR bit", "Sense B/00/00, ATA status 50 error 00: no error bit set", ataStatusSense(0x50, 0x00)},
+		{"other descriptor first", "Sense B/00/00, " + abrt, append(
+			[]byte{0x72, 0x0B, 0x00, 0x00, 0, 0, 0, 18, 0x02, 0x02, 0xAA, 0xBB},
+			ataStatusSense(0x51, 0x04)[8:]...)},
+		// fixed format, ASC/ASCQ 00/1D: ERROR and STATUS in INFORMATION
+		{"fixed 00/1D", "Sense 0/00/1D, " + abrt, []byte{
+			0x70, 0, 0x00, 0x04, 0x51, 0x40, 0x00, 10, 0, 0, 0, 0, 0x00, 0x1D, 0, 0, 0, 0,
+		}},
+		// fixed format without 00/1D: the INFORMATION field is not ATA
+		{"fixed other", "Sense 5/44/00", []byte{
+			0x70, 0, 0x05, 0x04, 0x51, 0, 0, 10, 0, 0, 0, 0, 0x44, 0x00, 0, 0, 0, 0,
+		}},
+	}
+	for _, c := range cases {
+		if got := sat.FormatSense(c.sense); got != c.want {
+			t.Errorf("%s: sat.FormatSense = %q, want %q", c.name, got, c.want)
+		}
+	}
+	// truncated or malformed descriptors never index past the data
+	for _, b := range [][]byte{
+		{0x72, 0x0B, 0, 0, 0, 0, 0, 14, 0x09, 0x0C, 0, 4},
+		{0x72, 0x0B, 0, 0, 0, 0, 0, 200, 0x09},
+		{0x72, 0x0B, 0, 0, 0, 0, 0, 4, 0x09, 0xFF, 0, 0},
+	} {
+		if _, _, ok := sat.ATARegisters(b); ok {
+			t.Errorf("sat.ATARegisters(% x) found registers", b)
+		}
+	}
+}
+
+func TestRejectedCommandCarriesATARegisters(t *testing.T) {
+	a := sattest.New(t)
+	a.Reject = func(cdb []byte) bool { return cdb[0] == 0x85 }
+	a.RejectSense = ataStatusSense(0x51, 0x04)
+	_, err := a.Device().SMARTIn(ata.SMARTReadData, 0)
+	if !errors.Is(err, sat.ErrCommandFailed) || !strings.HasSuffix(err.Error(), "(Sense B/00/00, ATA status 51 error 04: command aborted (ABRT))") {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestSenseUnavailable(t *testing.T) {
 	a := sattest.New(t)
 	a.Reject = func([]byte) bool { return true } // REQUEST SENSE is rejected too
@@ -445,5 +502,38 @@ func TestExecBypassesBulkOnly(t *testing.T) {
 	}
 	if err := dev.Command(nil, nil, time.Second); err == nil || len(cdbs) != 2 {
 		t.Error("invalid CDB reached Exec")
+	}
+}
+
+func FuzzFormatSense(f *testing.F) {
+	f.Add(ataStatusSense(0x51, 0x04))
+	f.Add([]byte{0x70, 0, 0x00, 0x04, 0x51, 0x40, 0x00, 10, 0, 0, 0, 0, 0x00, 0x1D, 0, 0, 0, 0})
+	f.Fuzz(func(_ *testing.T, b []byte) {
+		sat.FormatSense(b)
+		sat.ATARegisters(b)
+	})
+}
+
+func TestPassThroughInfo(t *testing.T) {
+	fixed := func(key, errReg, status byte) []byte {
+		return []byte{0x70, 0, key, errReg, status, 0, 0, 10, 0, 0, 0, 0, 0x00, 0x1D, 0, 0, 0, 0}
+	}
+	cases := []struct {
+		name  string
+		sense []byte
+		want  bool
+	}{
+		{"no sense, no ERR", fixed(0, 0, 0x50), true},
+		{"recovered error, no ERR", fixed(1, 0, 0x50), true},
+		{"descriptor without registers", []byte{0x72, 0x00, 0x00, 0x1D}, true},
+		{"ERR bit set", fixed(0, 0x04, 0x51), false},
+		{"aborted command", fixed(0xB, 0, 0x50), false},
+		{"other ASC", []byte{0x70, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0x24, 0x00}, false},
+		{"no sense data", nil, false},
+	}
+	for _, c := range cases {
+		if got := sat.PassThroughInfo(c.sense); got != c.want {
+			t.Errorf("%s: sat.PassThroughInfo = %v, want %v", c.name, got, c.want)
+		}
 	}
 }

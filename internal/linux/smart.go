@@ -58,7 +58,7 @@ func (r SGResult) Err() error {
 	switch r.Status {
 	case 0:
 	case scsiCheckCondition:
-		if passThroughInfo(r.Sense) {
+		if sat.PassThroughInfo(r.Sense) {
 			break
 		}
 		if s := sat.FormatSense(r.Sense); s != "" {
@@ -75,13 +75,6 @@ func (r SGResult) Err() error {
 		return fmt.Errorf("%w: %d bytes missing", sat.ErrShortData, r.Resid)
 	}
 	return nil
-}
-
-// passThroughInfo is the "ATA PASS-THROUGH information available" sense
-// (no error, 00/1D) some bridges send for commands that worked.
-func passThroughInfo(sense []byte) bool {
-	s := sat.FormatSense(sense)
-	return s == "Sense 0/00/1D" || s == "Sense 1/00/1D"
 }
 
 // NVMeCmd is the kernel's struct nvme_passthru_cmd (72 bytes) without the

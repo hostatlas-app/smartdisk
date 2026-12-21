@@ -58,13 +58,16 @@ type Adapter struct {
 	StallCSW   bool                  // stall the CSW once
 	BadTag     bool
 	PhaseError bool
-	ShortCSW   bool
-	ShortData  bool
-	OutErr     error // error on the CBW
-	InErr      error // error on the data phase
-	CSWErr     error // error on the CSW (after a possible stall)
-	CtrlErr    error
-	Config     []byte
+	// RejectSense replaces the sense data of a rejected command (default:
+	// ILLEGAL REQUEST, INVALID FIELD IN CDB in fixed format).
+	RejectSense []byte
+	ShortCSW    bool
+	ShortData   bool
+	OutErr      error // error on the CBW
+	InErr       error // error on the data phase
+	CSWErr      error // error on the CSW (after a possible stall)
+	CtrlErr     error
+	Config      []byte
 }
 
 //go:embed testdata/wd-elements-12tb.json
@@ -193,6 +196,9 @@ func (a *Adapter) handleCBW(cbw []byte) (int, error) {
 	if err != nil || (a.Reject != nil && a.Reject(cdb)) {
 		status, data = 1, nil
 		a.sense = []byte{0x70, 0, 0x05, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0x24, 0x00, 0, 0, 0, 0} // ILLEGAL REQUEST, INVALID FIELD IN CDB
+		if a.RejectSense != nil {
+			a.sense = a.RejectSense
+		}
 	}
 	if length > 0 {
 		if cbw[12] != 0x80 {
