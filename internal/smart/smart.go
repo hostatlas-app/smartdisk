@@ -9,6 +9,8 @@
 // (Device Statistics, Seagate FARM) are kept in separate, non-JSON fields.
 package smart
 
+import "strings"
+
 // Data is everything smartdisk knows about one drive's health.
 type Data struct {
 	// Source names where the data came from ("macOS IOKit", "smartctl", …).
@@ -200,6 +202,29 @@ type ErrorRegisters struct {
 	LBA    int64 `json:"lba"`
 	Device int   `json:"device"`
 }
+
+// errorBits name the error register's bits (ACS: ICRC, UNC, IDNF, ABRT …).
+var errorBits = []struct {
+	bit  int
+	name string
+}{
+	{0x80, "ICRC"}, {0x40, "UNC"}, {0x20, "MC"}, {0x10, "IDNF"}, {0x08, "MCR"}, {0x04, "ABRT"}, {0x02, "NM"}, {0x01, "AMNF"},
+}
+
+// Kind names the error register's set bits ("UNC", "UNC, IDNF"); "" if none.
+func (r ErrorRegisters) Kind() string {
+	var names []string
+	for _, b := range errorBits {
+		if r.Error&b.bit != 0 {
+			names = append(names, b.name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+// HasLBA reports whether the LBA register holds the failing address: for
+// unreadable (UNC) and not-found (IDNF) sectors.
+func (r ErrorRegisters) HasLBA() bool { return r.Error&0x50 != 0 }
 
 // ErrorCommand is a command in an error log entry, oldest first.
 type ErrorCommand struct {

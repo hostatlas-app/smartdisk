@@ -238,3 +238,16 @@ func TestErrorLogTable(t *testing.T) {
 		t.Errorf("long log not cut at %d:\n%s", ErrorLogShown, got)
 	}
 }
+
+func TestErrorLogTableWithoutLBA(t *testing.T) {
+	d := &smart.Data{}
+	d.AtaSmartErrorLog.Summary = smart.ErrorTable{Count: 1, Table: []smart.ErrorEntry{{
+		ErrorNumber: 1, LifetimeHours: 20988, CompletionRegisters: smart.ErrorRegisters{Error: 0x04, Status: 0x51},
+		ErrorDescription: "Error: ABRT (drive active or idle)",
+		PreviousCommands: []smart.ErrorCommand{{CommandName: "SMART READ LOG"}},
+	}}}
+	got := render(func(p Printer) { p.ErrorLogTable(d) })
+	if want := "#1         20,988  ABRT           –                 SMART READ LOG"; !strings.Contains(got, want) {
+		t.Errorf("table lacks %q:\n%s", want, got)
+	}
+}

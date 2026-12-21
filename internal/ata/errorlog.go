@@ -16,7 +16,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/hostatlas-app/smartdisk/internal/smart"
 )
@@ -159,14 +158,6 @@ func allZero(b []byte) bool {
 	return !slices.ContainsFunc(b, func(c byte) bool { return c != 0 })
 }
 
-// errorBits name the error register's bits (ACS: ABRT, IDNF, UNC, ICRC …).
-var errorBits = []struct {
-	bit  byte
-	name string
-}{
-	{0x80, "ICRC"}, {0x40, "UNC"}, {0x20, "MC"}, {0x10, "IDNF"}, {0x08, "MCR"}, {0x04, "ABRT"}, {0x02, "NM"}, {0x01, "AMNF"},
-}
-
 // errorStates are the drive's state when the error happened (low nibble).
 var errorStates = map[byte]string{
 	0x0: "unknown", 0x1: "sleep", 0x2: "standby", 0x3: "active or idle", 0x4: "executing SMART off-line or self-test",
@@ -174,17 +165,11 @@ var errorStates = map[byte]string{
 
 // errorDescription reads like smartctl's: "Error: UNC at LBA = 0x… = …".
 func errorDescription(r smart.ErrorRegisters, state byte) string {
-	var names []string
-	for _, b := range errorBits {
-		if byte(r.Error)&b.bit != 0 { //nolint:gosec // G115: the error register is one byte
-			names = append(names, b.name)
-		}
-	}
 	desc := "Error"
-	if len(names) > 0 {
-		desc += ": " + strings.Join(names, ", ")
+	if k := r.Kind(); k != "" {
+		desc += ": " + k
 	}
-	if byte(r.Error)&0x50 != 0 { //nolint:gosec // G115: the error register is one byte
+	if r.HasLBA() {
 		desc += fmt.Sprintf(" at LBA = 0x%08x = %d", r.LBA, r.LBA)
 	}
 	if s, ok := errorStates[state&0x0F]; ok && state&0x0F != 0 {
